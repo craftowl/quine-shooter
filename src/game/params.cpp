@@ -17,6 +17,9 @@ using nlohmann::json;
 constexpr double MAX_SPEED = 4800.0;
 // 撃つ間隔の上限（秒）。それより遅いと、撃ち続けているように見えない（tasks.md T14 の決定7）
 constexpr double MAX_SHOT_INTERVAL = 1.0;
+// 敵の HP の範囲。上限は書き間違い（2000000 など）を止めるための値（tasks.md T16 の決定11）
+constexpr double MIN_HP = 1.0;
+constexpr double MAX_HP = 10000.0;
 
 // 失敗の理由を error に入れ、TraceLog に出す（ADR 0006）
 void fail(std::string& error, std::string reason) {
@@ -102,6 +105,25 @@ std::optional<float> read_speed(const json& object, const char* name, const char
     return to_positive_float(*speed, path, error);
 }
 
+// 敵の HP を整数として読む（tasks.md T16 の決定11）。小数（10.0 を含む）は型の違いとして失敗にする
+std::optional<int> read_hp(const json& object, const char* path, std::string& error) {
+    const auto it = object.find("hp");
+    if (it == object.end()) {
+        fail(error, std::string("Missing key: ") + path);
+        return std::nullopt;
+    }
+    if (!it->is_number_integer()) {
+        fail(error, std::string("Not an integer: ") + path);
+        return std::nullopt;
+    }
+    // 整数だと確かめてから double で取り出す。とても大きい値は丸まるが、範囲の外として失敗にするので問題ない
+    const double hp = it->get<double>();
+    if (!check_range(hp, MIN_HP, true, MAX_HP, path, error)) {
+        return std::nullopt;
+    }
+    return static_cast<int>(hp);
+}
+
 std::optional<Vector2> read_position(const json& player, const char* name, const char* path, std::string& error) {
     const json* position = find_object(player, name, path, error);
     if (position == nullptr) {
@@ -181,22 +203,37 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     params.shot.interval = *interval_float;
     params.shot.bullet_speed = *bullet_speed;
 
-    // 敵ごとの値（tasks.md T16 の決定4）
+    // 敵ごとの値（tasks.md T16 の決定4・11）
     const json* enemies = find_object(root, "enemies", "enemies", error);
     if (enemies == nullptr) {
         return std::nullopt;
     }
-    warn_unknown_keys(*enemies, "enemies.", {"zako_dummy"});
+    warn_unknown_keys(*enemies, "enemies.", {"zako_dummy", "boss_dummy"});
     const json* zako_dummy = find_object(*enemies, "zako_dummy", "enemies.zako_dummy", error);
     if (zako_dummy == nullptr) {
         return std::nullopt;
     }
-    warn_unknown_keys(*zako_dummy, "enemies.zako_dummy.", {"speed"});
+    warn_unknown_keys(*zako_dummy, "enemies.zako_dummy.", {"speed", "hp"});
     const std::optional<float> zako_dummy_speed = read_speed(*zako_dummy, "speed", "enemies.zako_dummy.speed", error);
     if (!zako_dummy_speed.has_value()) {
         return std::nullopt;
     }
+    const std::optional<int> zako_dummy_hp = read_hp(*zako_dummy, "enemies.zako_dummy.hp", error);
+    if (!zako_dummy_hp.has_value()) {
+        return std::nullopt;
+    }
+    const json* boss_dummy = find_object(*enemies, "boss_dummy", "enemies.boss_dummy", error);
+    if (boss_dummy == nullptr) {
+        return std::nullopt;
+    }
+    warn_unknown_keys(*boss_dummy, "enemies.boss_dummy.", {"hp"});
+    const std::optional<int> boss_dummy_hp = read_hp(*boss_dummy, "enemies.boss_dummy.hp", error);
+    if (!boss_dummy_hp.has_value()) {
+        return std::nullopt;
+    }
     params.enemies.zako_dummy.speed = *zako_dummy_speed;
+    params.enemies.zako_dummy.hp = *zako_dummy_hp;
+    params.enemies.boss_dummy.hp = *boss_dummy_hp;
     return params;
 }
 

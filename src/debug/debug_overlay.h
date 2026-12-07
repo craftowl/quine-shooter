@@ -16,6 +16,9 @@ struct ObjectCounts {
     std::size_t zako_capacity = 0;
     std::size_t boss = 0;
     std::size_t boss_capacity = 0;
+    // ボスの残りの HP と、置いたときの HP（決定14、T16b の着手前に決めたことの3）。boss が 0 のときは使わない
+    int boss_hp = 0;
+    int boss_max_hp = 0;
 };
 
 // rlImGui を初期化する。InitWindow の後に1回呼ぶ
@@ -24,9 +27,10 @@ void init_overlay();
 // rlImGui を片付ける。CloseWindow の前に1回呼ぶ
 void shutdown_overlay();
 
-// FPS、1フレームの時間、確保の回数、オブジェクトの数、調整値の最後の読み直しの結果（reload_status。空なら出さない）を
-// ImGui で描く。render() の中、EndDrawing の前に呼ぶ
-void draw_overlay(const char* reload_status, const ObjectCounts& counts);
+// FPS、1フレームの時間、確保の回数、オブジェクトの数、調整値の最後の読み直しの結果（reload_status。空なら出さない）と、
+// 当たり判定の表示のチェックボックス（show_hitboxes を書き換える。tasks.md T16 の決定12）を ImGui で描く。
+// render() の中、EndDrawing の前に呼ぶ
+void draw_overlay(const char* reload_status, const ObjectCounts& counts, bool& show_hitboxes);
 
 }  // namespace stg::debug
 

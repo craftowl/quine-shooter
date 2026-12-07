@@ -10,6 +10,7 @@
 #include "core/window.h"
 #include "debug/allocation_counter.h"
 #include "debug/debug_overlay.h"
+#include "debug/hitbox_view.h"
 #include "debug/params_reloader.h"
 #include "game/game.h"
 #include "game/params.h"
@@ -267,6 +268,7 @@ Params params;  // 調整値。起動時に読み、Debug と RelWithDebInfo で
 Game game;
 #ifdef DEBUG
 debug::ParamsReloader params_reloader;
+bool show_hitboxes = false;  // 当たり判定の表示（tasks.md T16 の決定12）。デバッグ表示のチェックボックスで切り替える
 #endif
 
 // 調整値を読む（ADR 0006 §6、tasks.md の T12）。起動時に1回だけ読み、ホットリロードにも同じテキストを渡す。
@@ -302,12 +304,19 @@ void render() {
     ClearBackground(BLACK);
     text_renderer.begin();
     game.draw(text_renderer);
+#ifdef DEBUG
+    // 当たり判定の表示は、文字の上に、480×640 の座標で重ねる。hitbox_view() は取っておかず、すぐ渡す
+    if (show_hitboxes) {
+        debug::draw_hitboxes(game.hitbox_view());
+    }
+#endif
     text_renderer.end();
 #ifdef DEBUG
+    // チェックボックスで切り替えた表示は、次のフレームから変わる
     if constexpr (HOT_RELOAD_AVAILABLE) {
-        debug::draw_overlay(params_reloader.last_status(), game.object_counts());
+        debug::draw_overlay(params_reloader.last_status(), game.object_counts(), show_hitboxes);
     } else {
-        debug::draw_overlay("", game.object_counts());
+        debug::draw_overlay("", game.object_counts(), show_hitboxes);
     }
 #endif
     EndDrawing();

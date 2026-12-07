@@ -47,6 +47,22 @@ public:
         }
     }
 
+    // 条件に当たる弾を消す（tasks.md T16 の決定10）。弾を前から1発ずつ一度だけ predicate に渡し、true が返った弾を消す
+    // （末尾の弾をそこへ移し、移してきた弾も同じ回で渡す）。predicate の中で敵の文字を壊すので、二度渡さない
+    template <typename Predicate>
+    void remove_if(Predicate predicate) {
+        std::size_t index = 0;
+        while (index < count_) {
+            if (!predicate(static_cast<const Bullet&>(bullets_[index]))) {
+                ++index;
+                continue;
+            }
+            // 末尾の弾をここへ移す。移してきた弾はまだ渡していないので、index を進めずに、次の回で渡す
+            --count_;
+            bullets_[index] = bullets_[count_];
+        }
+    }
+
     // すべて消す
     void clear() { count_ = 0; }
 

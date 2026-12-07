@@ -22,11 +22,18 @@ struct ShotParams {
 // 仮の雑魚 zako_dummy（tasks.md T16 の決定4）。T21 で置き換えるか消す
 struct ZakoDummyParams {
     float speed = 0.0f;  // px/秒（下向き）
+    int hp = 0;          // 置いたときの HP（tasks.md T16 の決定11）
+};
+
+// 仮のボス boss_dummy（tasks.md T16 の決定11）。T22 で置き換える
+struct BossDummyParams {
+    int hp = 0;  // 置いたときの HP
 };
 
 // 敵ごとの値。敵 ID ごとに入れ子にする
 struct EnemiesParams {
     ZakoDummyParams zako_dummy;
+    BossDummyParams boss_dummy;
 };
 
 struct Params {

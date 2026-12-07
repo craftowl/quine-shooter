@@ -21,10 +21,7 @@ constexpr Color HITBOX_COLOR = RED;  // 自機の文字に重ねても見える�
 constexpr char PLAYER_BULLET_CHAR = '|';
 constexpr Color PLAYER_BULLET_COLOR = RAYWHITE;
 
-// 敵（tasks.md T16 の決定3・6・7）。マスの大きさは ADR 0002 の 5.5 × 14px。幅は、文字の送り幅（拡大率によって
-// 4.8〜5.45px）より少し広い定数にし、どの画面でも敵の大きさと当たり判定が同じになるようにする（ADR 0003）
-constexpr float ENEMY_CELL_WIDTH = 5.5f;
-constexpr float ENEMY_CELL_HEIGHT = 14.0f;
+// 敵の色（tasks.md T16 の決定7）。マスの大きさ（決定6）は enemy_pool.h
 constexpr Color ENEMY_BODY_COLOR = GREEN;
 constexpr Color ENEMY_WEAK_POINT_COLOR = YELLOW;  // 弱点の $（ADR 0002 のルール4）
 // 仮の出し方（決定3）。T20 のウェーブ定義で置き換える
@@ -73,6 +70,12 @@ bool is_enemy_off_screen(const Enemy& enemy) {
     const float height = static_cast<float>(enemy.text.rows) * ENEMY_CELL_HEIGHT;
     return enemy.position.x + width <= 0.0f || enemy.position.y + height <= 0.0f ||
            enemy.position.x >= static_cast<float>(SCREEN_WIDTH) || enemy.position.y >= static_cast<float>(SCREEN_HEIGHT);
+}
+
+// HP が 0 になったか、文字がすべて壊れたか（決定11）。倒れた敵は、そのフレームのあとの弾の当たる相手から外し、
+// すべての弾を調べたあとでまとめて消す（決定9）
+bool is_enemy_defeated(const Enemy& enemy) {
+    return enemy.hp <= 0 || enemy.alive_cell_count <= 0;
 }
 
 // character の点や線の中心が center に来るように描く
@@ -134,21 +137,61 @@ void Game::start(const render::TextRenderer& text, const Params& params) {
              static_cast<double>(zako[1].y), static_cast<double>(zako[2].x), static_cast<double>(zako[2].y));
     zakos_.clear();
     bosses_.clear();
-    spawn_zakos();
-    spawn_boss();
+    spawn_zakos(params.enemies.zako_dummy.hp);
+    spawn_boss(params.enemies.boss_dummy.hp);
 }
 
-void Game::spawn_zakos() {
+void Game::spawn_zakos(int hp) {
     for (const Vector2 position : zako_spawn_positions_) {
         // T16 では容量に届かないので、満杯はバグとして止める（決定14。T20 で見直す）
-        [[maybe_unused]] const bool spawned = zakos_.spawn(zako_text_, position);
+        [[maybe_unused]] const bool spawned = zakos_.spawn(zako_text_, position, hp);
         assert(spawned);
     }
 }
 
-void Game::spawn_boss() {
-    [[maybe_unused]] const bool spawned = bosses_.spawn(boss_text_, BOSS_SPAWN_POSITION);
+void Game::spawn_boss(int hp) {
+    [[maybe_unused]] const bool spawned = bosses_.spawn(boss_text_, BOSS_SPAWN_POSITION, hp);
     assert(spawned);
+}
+
+bool Game::break_enemy_cell_hit_by(const Bullet& bullet, Vector2 zako_displacement, float dt) {
+    // 前の位置は、今の位置から「速度 × dt」を引いて求める（決定9。弾に前の位置を持たせない）
+    const Vector2 from = {bullet.position.x - bullet.velocity.x * dt, bullet.position.y - bullet.velocity.y * dt};
+    Enemy* nearest = nullptr;
+    CellHit nearest_hit{};
+    // すべての敵のうち t がいちばん小さい敵に当てる。雑魚を先に調べ、ボスは t が小さいときだけ選ぶので、
+    // 同じなら雑魚に当たる（T16b の着手前に決めたことの1）
+    for (Enemy& zako : zakos_.enemies()) {
+        if (is_enemy_defeated(zako)) {
+            continue;
+        }
+        const Vector2 zako_from = {from.x + zako_displacement.x, from.y + zako_displacement.y};
+        const std::optional<CellHit> hit = find_first_hit_cell(zako, zako_from, bullet.position);
+        if (hit.has_value() && (nearest == nullptr || hit->t < nearest_hit.t)) {
+            nearest = &zako;
+            nearest_hit = *hit;
+        }
+    }
+    for (Enemy& boss : bosses_.enemies()) {
+        if (is_enemy_defeated(boss)) {
+            continue;
+        }
+        // ボスは動かないので、敵の動いた分は足さない
+        const std::optional<CellHit> hit = find_first_hit_cell(boss, from, bullet.position);
+        if (hit.has_value() && (nearest == nullptr || hit->t < nearest_hit.t)) {
+            nearest = &boss;
+            nearest_hit = *hit;
+        }
+    }
+    if (nearest == nullptr) {
+        return false;
+    }
+    // 文字を壊し、HP を1減らす（$ も同じ。決定11）
+    assert(nearest->alive_cells[nearest_hit.cell]);
+    nearest->alive_cells[nearest_hit.cell] = false;
+    --nearest->alive_cell_count;
+    --nearest->hp;
+    return true;
 }
 
 void Game::update(const InputState& input, const Params& params, float dt) {
@@ -162,16 +205,24 @@ void Game::update(const InputState& input, const Params& params, float dt) {
         zako.position.y += zako_velocity.y * dt;
     }
     zakos_.remove_if([](const Enemy& zako) { return is_enemy_off_screen(zako); });
-    // いなくなったら、同じ update() の中ですぐ置き直す（決定3）
-    if (zakos_.count() == 0) {
-        spawn_zakos();
-    }
-    if (bosses_.count() == 0) {
-        spawn_boss();
-    }
 
     // 飛んでいる弾を先に動かし、撃った弾は撃った位置に描かれるようにする
     player_bullets_.update(dt, bullet_alive_area_);
+
+    // 当たり判定（決定9）。動いたあとの位置どうしで調べ、当たった弾を消す。倒れた敵は、すべての弾を調べたあとで消す
+    const Vector2 zako_displacement = {zako_velocity.x * dt, zako_velocity.y * dt};
+    player_bullets_.remove_if(
+        [this, zako_displacement, dt](const Bullet& bullet) { return break_enemy_cell_hit_by(bullet, zako_displacement, dt); });
+    zakos_.remove_if([](const Enemy& zako) { return is_enemy_defeated(zako); });
+    bosses_.remove_if([](const Enemy& boss) { return is_enemy_defeated(boss); });
+
+    // いなくなったら、同じ update() の中ですぐ置き直す（決定3）。HP は置くときの params の値（決定11）
+    if (zakos_.count() == 0) {
+        spawn_zakos(params.enemies.zako_dummy.hp);
+    }
+    if (bosses_.count() == 0) {
+        spawn_boss(params.enemies.boss_dummy.hp);
+    }
     // 撃つ回数は毎回求める。ホットリロードで interval が変わっても、次の判定から反映される（決定7）
     if (updates_since_shot_ >= shot_interval_updates(params.shot.interval, dt)) {
         const Vector2 position = {player_.position.x, player_.position.y + shot_spawn_offset_y_};
@@ -236,7 +287,16 @@ debug::ObjectCounts Game::object_counts() const {
             .zako = zakos_.count(),
             .zako_capacity = zakos_.capacity(),
             .boss = bosses_.count(),
-            .boss_capacity = bosses_.capacity()};
+            .boss_capacity = bosses_.capacity(),
+            .boss_hp = bosses_.count() > 0 ? bosses_.enemies()[0].hp : 0,
+            .boss_max_hp = bosses_.count() > 0 ? bosses_.enemies()[0].max_hp : 0};
+}
+
+debug::HitboxView Game::hitbox_view() const {
+    return {.zakos = zakos_.enemies(),
+            .bosses = bosses_.enemies(),
+            .player_bullets = player_bullets_.bullets(),
+            .player_position = player_.position};
 }
 #endif
 

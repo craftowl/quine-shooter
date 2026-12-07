@@ -20,7 +20,7 @@ void shutdown_overlay() {
     rlImGuiShutdown();
 }
 
-void draw_overlay(const char* reload_status, const ObjectCounts& counts) {
+void draw_overlay(const char* reload_status, const ObjectCounts& counts, bool& show_hitboxes) {
     rlImGuiBegin();
     ImGui::SetNextWindowPos(ImVec2(8.0f, 8.0f), ImGuiCond_FirstUseEver);
     ImGui::Begin("Debug", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
@@ -34,6 +34,14 @@ void draw_overlay(const char* reload_status, const ObjectCounts& counts) {
     ImGui::Text("Player bullets dropped: %zu", counts.player_bullets_dropped);
     ImGui::Text("Zako: %zu / %zu", counts.zako, counts.zako_capacity);
     ImGui::Text("Boss: %zu / %zu", counts.boss, counts.boss_capacity);
+    // ボスの HP（tasks.md T16 の決定14）。ボスがいないときは数を出さない
+    if (counts.boss == 0) {
+        ImGui::TextUnformatted("Boss HP: -");
+    } else {
+        ImGui::Text("Boss HP: %d / %d", counts.boss_hp, counts.boss_max_hp);
+    }
+    // 当たり判定の表示（決定12）。初めは切っておく
+    ImGui::Checkbox("Show hitboxes", &show_hitboxes);
     // 調整値のホットリロードの最後の結果（tasks.md の T12）。失敗の理由は長いので、折り返す
     if (reload_status[0] != '\0') {
         ImGui::PushTextWrapPos(320.0f);

@@ -9,6 +9,7 @@
     "bullet_speed": 960
   },
   "enemies": {
-    "zako_dummy": { "speed": 60 }
+    "zako_dummy": { "speed": 60, "hp": 10 },
+    "boss_dummy": { "hp": 200 }
   }
 }

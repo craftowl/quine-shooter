@@ -15,6 +15,7 @@
 
 #ifdef DEBUG
 #include "debug/debug_overlay.h"
+#include "debug/hitbox_view.h"
 #endif
 
 namespace stg {
@@ -43,6 +44,8 @@ public:
 #ifdef DEBUG
     // デバッグ表示に出すオブジェクトの数（tasks.md T14 の決定11）
     [[nodiscard]] debug::ObjectCounts object_counts() const;
+    // 当たり判定の表示に渡すもの（tasks.md T16 の決定12）。プールの中を指すので、同じフレームの描画の中だけで使う
+    [[nodiscard]] debug::HitboxView hitbox_view() const;
 #endif
 
 private:
@@ -65,8 +68,12 @@ private:
     EnemyText boss_text_{};  // ボス boss_dummy の体のテキスト
     std::array<Vector2, ZAKO_SPAWN_COUNT> zako_spawn_positions_{};  // 雑魚を置く左上。start で、雑魚の幅から決める
 
-    void spawn_zakos();
-    void spawn_boss();
+    void spawn_zakos(int hp);
+    void spawn_boss(int hp);
+    // bullet の通り道がいちばん手前で通る生きている文字を探し、あれば壊して HP を1減らす（判定と壊すことを1つの関数で
+    // 行う。tasks.md T16 の決定9・10・11）。当たったら true（弾を消す）。zako_displacement は、このフレームに雑魚が
+    // 動いた分（通り道の始点に足して、雑魚から見た弾の動きで調べる）
+    [[nodiscard]] bool break_enemy_cell_hit_by(const Bullet& bullet, Vector2 zako_displacement, float dt);
     void draw_enemy(const render::TextRenderer& text, const Enemy& enemy) const;
 };
 

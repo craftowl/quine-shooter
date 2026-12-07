@@ -80,6 +80,7 @@ add_executable(2DShooting
     src/core/window.cpp
     src/debug/allocation_counter.cpp
     src/debug/debug_overlay.cpp
+    src/debug/hitbox_view.cpp
     src/debug/params_reloader.cpp
     src/game/game.cpp
     src/game/params.cpp

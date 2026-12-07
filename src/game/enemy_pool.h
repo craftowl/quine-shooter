@@ -1,9 +1,14 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cassert>
+#include <cmath>
 #include <cstddef>
+#include <limits>
+#include <optional>
 #include <span>
+#include <utility>
 
 #include "raylib.h"
 
@@ -14,12 +19,20 @@ namespace stg {
 // 敵1体が持てるマスの数の上限（ボスの上限 60×24。ADR 0002）
 inline constexpr std::size_t MAX_ENEMY_CELLS = 60 * 24;
 
+// マスの大きさ（tasks.md T16 の決定6。ADR 0002 の 5.5 × 14px）。幅は、文字の送り幅（拡大率によって 4.8〜5.45px）より
+// 少し広い定数にし、どの画面でも敵の大きさと当たり判定が同じになるようにする（ADR 0003）。
+// 当たり判定の表示（src/debug/hitbox_view）でも使うので、ここに置く（T16b の着手前に決めたことの1）
+inline constexpr float ENEMY_CELL_WIDTH = 5.5f;
+inline constexpr float ENEMY_CELL_HEIGHT = 14.0f;
+
 // 敵1体（tasks.md T16 の決定5）。雑魚とボスで同じ型を使う
 struct Enemy {
     EnemyText text{};                                 // 体のテキスト（埋め込んだデータを指す）
     Vector2 position{};                               // マスクの左上の角（480×640 の座標）
     std::array<bool, MAX_ENEMY_CELLS> alive_cells{};  // 行 × 列数 ＋ 列 の番号で引く。'#' と '$' だけが初めに true
     int alive_cell_count = 0;                         // alive_cells の true の数
+    int hp = 0;                                       // 残りの HP（T16b の着手前に決めたことの3）
+    int max_hp = 0;                                   // 置いたときの HP（params の値を写す）
 };
 
 // 敵のプール（tasks.md T16 の決定5）。BulletPool と同じく、生きている敵を配列の前に詰めて持ち、
@@ -28,9 +41,10 @@ struct Enemy {
 template <std::size_t Capacity>
 class EnemyPool {
 public:
-    // 置く。満杯なら置かずに false を返す。text の列数 × 行数は MAX_ENEMY_CELLS 以下
-    [[nodiscard]] bool spawn(const EnemyText& text, Vector2 position) {
+    // 置く。満杯なら置かずに false を返す。text の列数 × 行数は MAX_ENEMY_CELLS 以下。hp は 1 以上
+    [[nodiscard]] bool spawn(const EnemyText& text, Vector2 position, int hp) {
         assert(text.columns > 0 && text.rows > 0);
+        assert(hp >= 1);
         const std::size_t cell_count = static_cast<std::size_t>(text.columns) * static_cast<std::size_t>(text.rows);
         assert(cell_count <= MAX_ENEMY_CELLS && text.mask.size() == cell_count && text.text.size() == cell_count);
         if (count_ == Capacity) {
@@ -48,6 +62,8 @@ public:
                 ++enemy.alive_cell_count;
             }
         }
+        enemy.hp = hp;
+        enemy.max_hp = hp;
         ++count_;
         return true;
     }
@@ -72,7 +88,7 @@ public:
     void clear() { count_ = 0; }
 
     // 生きている敵だけ（配列の前から count() 個）。並びの順は、消すたびに変わる。
-    // 書き換えられる形は、動かすときと文字を壊すとき（T16b）に使う
+    // 書き換えられる形は、動かすときと文字を壊すときに使う
     [[nodiscard]] std::span<Enemy> enemies() { return std::span<Enemy>(enemies_.data(), count_); }
     [[nodiscard]] std::span<const Enemy> enemies() const { return std::span<const Enemy>(enemies_.data(), count_); }
 
@@ -84,5 +100,127 @@ private:
     std::array<Enemy, Capacity> enemies_{};
     std::size_t count_ = 0;
 };
+
+// 弾の通り道が最初に通る生きているマス（T16b の着手前に決めたことの1）
+struct CellHit {
+    float t = 0.0f;        // 通り道のどこで当たったか（from が 0、to が 1）。いちばん手前の敵を選ぶのに使う
+    std::size_t cell = 0;  // 行 × 列数 ＋ 列
+};
+
+// 弾の通り道（from から to への線分。t は 0 から 1 で、両端を含む）が、手前から順に最初に通る生きているマスを探す
+// （tasks.md T16 の決定9）。マスは左と上の端を含み、右と下の端を含まない（行の間の 2px は上の行のマスに含む）。
+// まず体の四角形と重なる範囲を求め、重なったときだけ格子をたどる。斜めの通り道で、マスの角をちょうど通るときは、
+// 角だけが触れるマスを飛ばして、斜め向かいのマスへ進む（体の辺の上で角を通って入るときと、誤差で角を外すときは
+// まだそうならない。斜めの弾を撃つ T18 で決めて直す）。敵の動いた分は、呼ぶ側が from に足して渡す
+[[nodiscard]] inline std::optional<CellHit> find_first_hit_cell(const Enemy& enemy, Vector2 from, Vector2 to) {
+    const EnemyText& body = enemy.text;
+    assert(body.columns > 0 && body.rows > 0);
+    // マスの格子の座標（1マスが 1 × 1、体の左上が (0, 0)）に直す
+    const float start_x = (from.x - enemy.position.x) / ENEMY_CELL_WIDTH;
+    const float start_y = (from.y - enemy.position.y) / ENEMY_CELL_HEIGHT;
+    const float delta_x = (to.x - from.x) / ENEMY_CELL_WIDTH;
+    const float delta_y = (to.y - from.y) / ENEMY_CELL_HEIGHT;
+
+    // 通り道の1つの軸を、[0, size] に収まる t の範囲に切り詰める。範囲がなくなれば false。
+    // 動かない軸は、マスの左と上の端を含み、右と下の端を含まない（半開区間）
+    float t_enter = 0.0f;
+    float t_exit = 1.0f;
+    const auto clip_cell_axis = [&t_enter, &t_exit](float start, float delta, float size) {
+        if (delta == 0.0f) {
+            return start >= 0.0f && start < size;
+        }
+        float t_low = (0.0f - start) / delta;
+        float t_high = (size - start) / delta;
+        if (t_low > t_high) {
+            std::swap(t_low, t_high);
+        }
+        t_enter = std::max(t_enter, t_low);
+        t_exit = std::min(t_exit, t_high);
+        return t_enter <= t_exit;
+    };
+    if (!clip_cell_axis(start_x, delta_x, static_cast<float>(body.columns)) ||
+        !clip_cell_axis(start_y, delta_y, static_cast<float>(body.rows))) {
+        return std::nullopt;
+    }
+
+    // 通り道の終わり。境目を越えるかどうかは、t ではなく、終わりの座標と線の座標を比べて決める
+    // （t どうしを比べると、ちょうど線の上で終わる通り道を、計算の誤差で見分けられないため）
+    const float end_x = (to.x - enemy.position.x) / ENEMY_CELL_WIDTH;
+    const float end_y = (to.y - enemy.position.y) / ENEMY_CELL_HEIGHT;
+    // 右と下の端は体に含まない。右（下）から入ってくる通り道が、右（下）の端の上か外で終わるなら、体に入らない
+    if ((delta_x < 0.0f && end_x >= static_cast<float>(body.columns)) ||
+        (delta_y < 0.0f && end_y >= static_cast<float>(body.rows))) {
+        return std::nullopt;
+    }
+
+    // 入ったところのマス。右と下の端の上は体の外なので、そこから外へ向かう（または止まっている）なら当たらない
+    int column = static_cast<int>(std::floor(start_x + delta_x * t_enter));
+    int row = static_cast<int>(std::floor(start_y + delta_y * t_enter));
+    if (column >= body.columns) {
+        if (delta_x >= 0.0f) {
+            return std::nullopt;
+        }
+        column = body.columns - 1;
+    }
+    if (row >= body.rows) {
+        if (delta_y >= 0.0f) {
+            return std::nullopt;
+        }
+        row = body.rows - 1;
+    }
+    // 切り詰めの計算の誤差で、わずかに負になることがある
+    column = std::max(column, 0);
+    row = std::max(row, 0);
+
+    constexpr float NEVER = std::numeric_limits<float>::infinity();
+    const int step_x = delta_x > 0.0f ? 1 : (delta_x < 0.0f ? -1 : 0);
+    const int step_y = delta_y > 0.0f ? 1 : (delta_y < 0.0f ? -1 : 0);
+    // 次の縦の線（横の線）を越える t と、1マス進むのにかかる t。どちらの線を先に越えるかを決めるのに使う
+    const float t_step_x = step_x != 0 ? 1.0f / std::fabs(delta_x) : NEVER;
+    const float t_step_y = step_y != 0 ? 1.0f / std::fabs(delta_y) : NEVER;
+    float t_next_x = step_x > 0 ? (static_cast<float>(column + 1) - start_x) / delta_x
+                     : step_x < 0 ? (static_cast<float>(column) - start_x) / delta_x
+                                  : NEVER;
+    float t_next_y = step_y > 0 ? (static_cast<float>(row + 1) - start_y) / delta_y
+                     : step_y < 0 ? (static_cast<float>(row) - start_y) / delta_y
+                                  : NEVER;
+
+    float t = t_enter;
+    while (true) {
+        const std::size_t cell =
+            static_cast<std::size_t>(row) * static_cast<std::size_t>(body.columns) + static_cast<std::size_t>(column);
+        if (enemy.alive_cells[cell]) {
+            return CellHit{t, cell};
+        }
+        // 通り道が次の線を越えるか。正の向きは、線の上で終わっても次のマスに入る（線は次のマスに含む）。
+        // 負の向きは、線の上で終わるなら今のマスのまま（線は今のマスに含む）
+        const bool can_cross_x = step_x > 0   ? end_x >= static_cast<float>(column + 1)
+                                 : step_x < 0 ? end_x < static_cast<float>(column)
+                                              : false;
+        const bool can_cross_y = step_y > 0   ? end_y >= static_cast<float>(row + 1)
+                                 : step_y < 0 ? end_y < static_cast<float>(row)
+                                              : false;
+        if (!can_cross_x && !can_cross_y) {
+            return std::nullopt;
+        }
+        // 両方の線を越えるなら、t の小さい方を先に越える。同じなら角を通るので、両方を一度に越える
+        const bool cross_x = can_cross_x && (!can_cross_y || t_next_x <= t_next_y);
+        const bool cross_y = can_cross_y && (!can_cross_x || t_next_y <= t_next_x);
+        const float t_next = cross_x ? t_next_x : t_next_y;
+        if (cross_x) {
+            column += step_x;
+            t_next_x += t_step_x;
+        }
+        if (cross_y) {
+            row += step_y;
+            t_next_y += t_step_y;
+        }
+        if (column < 0 || column >= body.columns || row < 0 || row >= body.rows) {
+            return std::nullopt;
+        }
+        // 誤差で入ったところより手前にならないようにする
+        t = std::max(t, std::min(t_next, 1.0f));
+    }
+}
 
 }  // namespace stg
