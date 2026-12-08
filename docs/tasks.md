@@ -29,6 +29,7 @@
 > - 2026-12-07: T16b の実装のレビューを受けて、斜めの弾でマスの角を通るときの決まりを T18 の行に回した（人が決めた）
 > - 2026-12-07: 画面確認の自動化を T16d として T16c のあとに足した（2026-12-04 に人が方式と判定のしかたを決めた）
 > - 2026-12-08: T16c の原因を測り、着手前に決めることを人が決めた（下の「T16c ゲームループの見直し」）。Web 版の高いリフレッシュレートでのカクつきを T23 の行に回した。T16c の受け入れ基準を人が採用した。レビューの指摘を受けて、計測の数字、丸めの弱いところ、弾の範囲の書き方を直した（人が決めた）
+> - 2026-12-08: T16d の着手前に決めることと、台本の形、起動の引数と終わり方、関数の形を人が決めた（下の「T16d 画面確認の自動化」）。ADR 0010 を下書きした。T16d の受け入れ基準を人が採用した。レビューの指摘を受けて、書き出すファイル名の桁数、ループの待ち、確保の違反の扱い、`main.cpp` の分け方と `run_scene`、`#elif` の置き場所、台本の範囲の決まり、AGENT.md の例外、Linux での色の確かめ、行数の見込みを直した。続くレビューの指摘で、書き出しの確保の扱い、Debug 以外の構成を止めること、`run_scene` の形（1フレームを進めて描く関数を受け取る）、台本を読む時機を直した。さらに続くレビューの指摘で、`capture_screen` のコメント、ADR 0010 の決定の番号、Web 版で ON にしたときのエラー、`#ifdef DEBUG` の置き方、パスが収まらないとき、撮るフレームの意味を直した（人が決めた）
 
 ## 進め方
 
@@ -500,7 +501,7 @@ T11 の前に、GitHub の公開リポジトリを作る（GitHub Pages は無�
 | T16a | Quine の敵を画面に出す（敵のプール、仮の配置と置き直し、`zako_dummy` の動き、描画と色、`Draw*` の検査、敵の数の表示。埋め込んだ敵のデータが Release にも入ることを、画面に出ることで確かめる。T15b の基準6から回した） | 決定した（下の「T16 の着手前に決めたこと」と「T16a Quine の敵を画面に出す」） |
 | T16b | 文字ごとの当たり判定（自機の弾と敵の文字、HP と倒れる、当たり判定の表示） | 決定した（下の「T16 の着手前に決めたこと」と「T16b 文字ごとの当たり判定」） |
 | T16c | ゲームループの見直し（流れる雑魚が、ときどき1フレームだけカクつく。T16a の検証で見つかった） | 決定した（下の「T16c ゲームループの見直し」） |
-| T16d | 画面確認の自動化（ビルドから画面の撮影までを、人の手を介さずに回す。raylib 6.0 の `PLATFORM=Memory`（ソフトウェア描画、ウィンドウなし、入力なし）でヘッドレスの構成を足し、入力の台本を読んで、指定したフレームを PNG に書き出して終わる。AI が PNG を開いて受け入れ基準と見比べ、検証ログの下書きに載せる。判定は人（ADR 0005）。サンドボックスの中でウィンドウを開けないため。2026-12-04 に人が決めた） | ADR を書く（ビルド構成と開発の手順の追加）。ADR 0004 の直し（入力のない Memory 版の違いを、`main.cpp` の先頭の1つの `#if` の中でどう扱うか）。入力の台本の形式と置き場所、撮るフレームの指定のしかた。どのビルド構成に入れるか（`#ifdef DEBUG` で囲むか）。CI のジョブに足すか。GPU 版との見た目の差（フォントの描き方など）と、ImGui がソフトウェア描画で動くかを、ADR の前に小さな試作で確かめるか |
+| T16d | 画面確認の自動化（ビルドから画面の撮影までを、人の手を介さずに回す。raylib 6.0 の `PLATFORM=Memory`（ソフトウェア描画、ウィンドウなし、入力なし）でヘッドレスの構成を足し、入力の台本を読んで、指定したフレームを PNG に書き出して終わる。AI が PNG を開いて受け入れ基準と見比べ、検証ログの下書きに載せる。判定は人（ADR 0005）。サンドボックスの中でウィンドウを開けないため。2026-12-04 に人が決めた） | 決定した（下の「T16d 画面確認の自動化」と ADR 0010 の下書き） |
 | T17 | 敵弾、被弾、残機、復活 | 自機と敵弾、自機と敵の体の判定（T16 の決定9 は、自機の弾と敵の文字だけを決めた）。当たり判定の表示に、自機の当たり判定の大きさと敵弾を足す（T16 の決定12） |
 | T19 | シーン遷移（タイトル、ゲーム、ポーズ、ゲームオーバー、リザルト） | シーン管理、押した瞬間の入力の扱い、各画面の並び（requirements.md §1） |
 | T20 | ウェーブ定義とステージの進行（ウェーブ定義をエラー画面の対象に加える） | ウェーブ定義の形。T16 の仮の配置と置き直し（T16 の決定3）の置き換え。雑魚のプールの容量 32 と、満杯で置けないときの扱い（T16 では `assert` で止める。T16 の決定5・14）。画面の外から敵を出すときの消す条件（T16 の決定4 は画面の外にいれば消すので、入ってくる前に消える）。画面の上の端の近く（y が約 11 より上）に敵の文字があるとき、外に出た弾を消すのを当たり判定のあとにすること（T16b の `update` の順では、1回で画面の外に出た弾が判定の前に消え、その文字をすり抜ける。直すと T14 の `BulletPool::update` の形が変わる） |
@@ -1516,6 +1517,108 @@ T15c は、行数の見込み（約720行。書く前の見積もり）が AGENT
 | 8 | push したあと、Web 版と Windows 版の CI が成功する | 人：push して、CI の結果を見る |
 
 **見込みの行数**：約 40 行（書く前の見積もり）
+
+### T16d 画面確認の自動化
+
+**目的**：ビルドから画面の撮影までを、人の手を介さずに回す。ヘッドレス版（raylib の `PLATFORM=Memory`）で、入力の台本を読み、決めたフレームの画面を PNG に書く。AI が PNG を開いて受け入れ基準と見比べ、検証ログの下書きに載せる（判定は人。ADR 0005）。
+
+**T16d の着手前に決めたこと**（2026-12-08。AI が raylib のソースと試しのプログラムで確かめて案を出し、人が決めた。詳しくは ADR 0010 の下書き）
+
+1. ヘッドレス版は `DEBUG` を定義し、ImGui はリンクしない。デバッグ表示は、CMake で「何も描かない版」のファイルに差し替える（試したところ、ImGui はソフトウェア描画で文字が描けなかった）
+2. ヘッドレス版と普通の版の違いは、自前のマクロ `STG_HEADLESS` で、`main.cpp` の先頭の `#if` に `#elif` を1つ足して扱う（ADR 0004 の対象のマクロに足す）。置き場所は `PLATFORM_WEB` のすぐ後ろ（`__APPLE__` より前。後ろだと macOS でヘッドレスの分岐を通らない）。`#if` の中では違いを値（「ヘッドレスか」）に変えるだけにし、共通のコードはその値を `if constexpr` で見る（AGENT.md の「違いは値に変えてから渡す」）。macOS の OS の確保を除く仕組みは、ヘッドレス版では使わない（ウィンドウの仕組みを使わないため。試して違反が出たら相談する）
+3. 入力の台本は JSON にして `tests/scenes/` に置く。調整値はいつもの `data/params.json`。台本と書き出し先は起動の引数で渡す
+4. CI は新しいワークフロー `.github/workflows/headless.yml`（ubuntu-24.04）。台本をすべて動かし、PNG を `actions/upload-artifact` で保存する。台本が失敗したら CI を失敗にする
+5. CMake の選択肢 `STG_HEADLESS`（既定は OFF）で切り替える。Debug の構成と組み合わせ、`build/headless` で使う（ビルド構成は3つのまま）
+6. 画面を PNG に書くとき、raylib の中（`LoadImageFromScreen`、`ExportImage`）で起きる確保は認める（ADR 0007 に足す）。この確保は `malloc` なので、確保の数え方（`operator new` だけを数える）の対象外。書き出すファイル名は固定長の文字の配列で作り、`operator new` を使わない。撮るフレームも `Alloc/frame` は 0 のままで、ゲームの確保の検査にそのまま使える（初めは「確保してよい範囲で囲む」としたが、レビューの指摘で、raylib の確保はもともと数えられないことがわかり、直した）
+7. `STG_HEADLESS` を ON にして、構成が Debug でないか、Emscripten でビルドするときは、CMake でエラーにして止める（Release では台本の関数が消え、RelWithDebInfo では `assert` がなく確保の違反が止まらず、Web 版ではヘッドレスの分岐を通らないため）
+
+**AI の案を人が決めたこと**（2026-12-08。ほかのファイルから使う形と、JSON の形と、終わり方。どれも案のとおりに人が決めた）
+
+- 台本の形：
+
+  ```json
+  {
+    "frames": 300,
+    "capture": [60, 299],
+    "show_hitboxes": false,
+    "input": [
+      { "from": 0, "to": 59, "hold": ["left", "slow"] }
+    ]
+  }
+  ```
+
+  - `frames`：回すフレームの数（1 以上 36000 以下の整数。36000 は 10 分）
+  - `capture`：撮るフレームの番号。フレーム N の PNG は、フレーム N の入力で `update()` を N＋1 回回したあとの画面（0 から `frames - 1`。小さい順に並んでいて重複がない。並んでいなければ失敗にし、並べ替えない。1つ以上）
+  - `show_hitboxes`：当たり判定の表示（真偽値。省けない）
+  - `input`：押しているキーの範囲の並び（`from` から `to` まで、両端を含む。`0 ≤ from ≤ to ≤ frames - 1` を満たさなければ失敗。範囲どうしが重なったら、両方のキーを押しているとみなす）。`hold` は `left`、`right`、`up`、`down`、`slow` の並び。空の並びでもよい
+  - 知らないキーは、params.json と同じく警告だけ。型の違い、範囲の外、知らないキーの名前（`hold` の中）は失敗
+- 起動の引数：`2DShooting --scene <台本のパス> --out <書き出すディレクトリ>`。パスは、渡されたまま（作業ディレクトリから）開く（ゲームのデータは今までどおり実行ファイルの場所から）。書き出すファイルの名前は `<台本の名前（拡張子なし）>_<フレームの番号 5 桁>.png`（`frames` の上限 36000 が入る桁数。レビューの指摘で 4 桁から直した）
+- 終わり方：すべてのフレームを回して書けたら、終了コード 0。台本、フォント、params.json が読めない、PNG が書けない、書き出すパスが固定長の文字の配列に収まらないとき（`snprintf` の戻り値で確かめる）は、理由（英語。ファイル名とキー名）を `TraceLog` に出して終了コード 1（エラー画面は出さない）。撮らなかったフレームで確保が起きたら、Debug の `assert` がその場で止める（終了コードは 0 以外。初めは「数を出して終了コード 1」としたが、Debug では assert が先に止めるので、レビューの指摘で直した）
+- ループ：1フレームに1回ちょうど `update()` を回す（時間を使わない）。`SetTargetFPS` を呼ばず、デスクトップのループ（`run_desktop_loop`）も使わない（macOS では `GetTime()` がいつも 0 なので、待ちから抜けられない）。拡大率は 1（480×640、フォントは 12px）。ホットリロードはしない。`main()` は `main(int argc, char** argv)` に変え（普通の版では引数を使わないので `[[maybe_unused]]` を付ける）、引数を読んで `run_scene` を呼ぶ。台本を扱う処理は `#ifdef DEBUG` の中に置き、ヘッドレスか普通の版かは `if constexpr` で分ける（台本の関数は `#ifdef DEBUG` の中にしかないので、`if constexpr` だけでは普通の版でコンパイルできない）。台本は、フォントと params.json と同じく、起動の終わり（`end_startup_allocations`）より前に読む。`run_scene` に渡す関数は、`update()` を1回呼び、いつもの `render()` で描く（描き方を二重に持たない）
+- 形：
+
+  ```cpp
+  // src/debug/scene_script.h（#ifdef DEBUG）
+  namespace stg::debug {
+  struct InputSpan {
+      int from = 0;
+      int to = 0;
+      InputState hold;
+  };
+  struct SceneScript {
+      int frames = 0;
+      std::vector<int> captures;     // 小さい順
+      bool show_hitboxes = false;
+      std::vector<InputSpan> input;
+      [[nodiscard]] InputState input_at(int frame) const;  // frame で押しているキーを、範囲を合わせて返す
+  };
+  // text（台本の中身）を解釈する。失敗したら理由（英語。キーの名前を含む）を error に入れ、TraceLog にも出す
+  [[nodiscard]] std::optional<SceneScript> parse_scene_script(const char* text, std::string& error);
+  }
+
+  // src/debug/scene_runner.h（#ifdef DEBUG）
+  namespace stg::debug {
+  // 1フレーム分を進めて描く関数。main.cpp が、update() を1回呼び、いつもの render() で描く関数を渡す
+  using SceneFrameFunc = void (*)(const InputState& input, bool show_hitboxes);
+  // 台本のフレームの数だけ frame を呼び、撮るフレームでは、描いたあと（EndDrawing の後）の画面を
+  // <out_dir>/<scene_name>_<5桁の番号>.png に書く。すべて書けたら true
+  [[nodiscard]] bool run_scene(const SceneScript& script, SceneFrameFunc frame, const char* out_dir,
+                               const char* scene_name);
+  }
+
+  // src/debug/screen_capture.h（#ifdef DEBUG）
+  namespace stg::debug {
+  // 今の画面を、上下を反転し赤と青を入れ替えて、path に PNG で書く。EndDrawing の後に呼ぶ。
+  // 中の確保は raylib の malloc で、確保の数え方の対象外（決めたことの6）
+  [[nodiscard]] bool capture_screen(const char* path);
+  }
+  ```
+
+**作業**
+
+- `CMakeLists.txt`：選択肢 `STG_HEADLESS`。ON のとき、raylib の `PLATFORM=Memory`、ImGui と rlImGui をリンクしない、`debug_overlay.cpp` を `debug_overlay_headless.cpp` に差し替える、`STG_HEADLESS` を定義する、ソースに `scene_script.cpp`、`scene_runner.cpp`、`screen_capture.cpp` を足す。構成が Debug でないか Emscripten ならエラーにする
+- `cmake/check_sources.cmake`：対象のマクロに `STG_HEADLESS` を足す
+- `src/main.cpp`：先頭の `#if` の `PLATFORM_WEB` のすぐ後ろに `#elif defined(STG_HEADLESS)` を足す（ウィンドウを開く、「ヘッドレスか」の値）。`main(int argc, char** argv)` にし、ヘッドレス版では引数を読み、読み込みに失敗したら終了コード 1 で終わり、`run_scene` を呼ぶ（約 40 行増える見込み）
+- `src/debug/scene_script.h`、`.cpp`、`scene_runner.h`、`.cpp`、`screen_capture.h`、`.cpp`、`debug_overlay_headless.cpp`
+- `tests/scenes/`：台本を2つ（敵が出て雑魚が流れる場面、自機を動かして当たり判定の表示をオンにした場面）
+- `.github/workflows/headless.yml`
+- `docs/decisions/0010-headless-capture.md`（採用を決める）。ADR 0001（選択肢）、ADR 0004（マクロ）、ADR 0007（ヘッドレス版で画面を書き出すときの raylib の中の確保）の書き足し。AGENT.md（プラットフォームのマクロの一覧、ImGui をリンクする構成、確保を許す場面、ヘッドレス版では台本のパスを作業ディレクトリから開くこと、ヘッドレス版ではエラー画面を出さずに終了コード 1 で終わること）の書き足し。README（ヘッドレス版の使い方）。AI が下書きし、人が採用を決める
+
+**受け入れ基準**（2026-12-08 に人が採用した）
+
+| # | 基準 | 確かめ方 |
+| --- | --- | --- |
+| 1 | `build/headless`（Debug、`STG_HEADLESS=ON`）が macOS でビルドでき、自分のコードの警告は 0、ソースの検査は違反なし。ImGui がリンクされていない | AI：ビルドのログと、`nm` で ImGui の名前がないことを貼る |
+| 2 | 普通の Debug、RelWithDebInfo、Release（デスクトップ版）は今までどおりビルドでき、ImGui のデバッグ表示が出る | AI：ビルドのログ。人：Debug の画面を1回見る |
+| 3 | 台本どおりのフレームの PNG ができる。上下と色が正しい（ボスが上、体は緑、`$` は黄色、自機の弾は白） | AI：PNG を開いて見比べ、検証ログに載せる。人：PNG を見て判定する |
+| 4 | 台本の入力どおりに自機が動き、`show_hitboxes` で当たり判定の表示が出る | AI：PNG を開いて、自機の位置と枠を確かめる。人：判定する |
+| 5 | 同じ台本を2回動かすと、PNG が1バイトも違わない | AI：`cmp` の結果を貼る |
+| 6 | 台本がない、JSON が壊れている、型の違い、範囲の外、知らない `hold` の名前なら、理由（キーの名前を含む）を出して終了コード 1 | AI：一時的に作った台本で動かし、ログを貼る（コミットしない） |
+| 7 | 台本を最後まで回せて、終了コード 0（撮らなかったフレームで確保が起きれば、Debug の `assert` が止めるので、最後まで回れない） | AI：ログと終了コードを貼る |
+| 8 | push したあと、`headless.yml`、Web 版、Windows 版の CI が成功し、`headless.yml` の成果物に PNG がある。Linux で撮った PNG も、上下と色が正しい（上下の反転と赤青の入れ替えは macOS でしか確かめていないため） | 人：CI を見て、成果物の PNG を開いて見る |
+| 9 | ADR 0010 と、ADR 0001・0004・0007、AGENT.md、README の書き足し | AI：直した箇所を貼る。人：読んで、採用するかを決める |
+
+**見込みの行数**：約 480 行（書く前の見積もり。`src/` が約 380 行で、そのうち `main.cpp` が約 40 行増える。CMake とワークフローと台本が約 100 行）。500 行に近いので、書き始めて超えそうなら、その時点で止め、CI（`headless.yml`）を別のタスクに分ける案を出す
 
 ## 完成のあとのタスク
 
