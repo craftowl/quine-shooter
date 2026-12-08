@@ -20,6 +20,12 @@ constexpr Color HITBOX_COLOR = RED;  // 自機の文字に重ねても見える�
 // 自機の弾の文字と色（tasks.md T14 の決定9）。動かしてみて見えにくければ変える
 constexpr char PLAYER_BULLET_CHAR = '|';
 constexpr Color PLAYER_BULLET_COLOR = RAYWHITE;
+// 弾を撃つ位置の、自機の中心からのずれ（自機の文字の上端のあたり）と、弾の中心がこの外に出たら消す範囲
+// （画面を左右に 1px ずつ、上下に 5px ずつ広げる。弾の文字が画面から消えるまで残す）。tasks.md T16c の決めたことの2。
+// 起動時に文字の大きさから測ると拡大率で少し変わり、画面によって当たる文字が変わるので、定数にする（ADR 0003）
+constexpr float SHOT_SPAWN_OFFSET_Y = -3.5f;
+constexpr Rectangle PLAYER_BULLET_ALIVE_AREA = {-1.0f, -5.0f, static_cast<float>(SCREEN_WIDTH) + 2.0f,
+                                                static_cast<float>(SCREEN_HEIGHT) + 10.0f};
 
 // 敵の色（tasks.md T16 の決定7）。マスの大きさ（決定6）は enemy_pool.h
 constexpr Color ENEMY_BODY_COLOR = GREEN;
@@ -48,13 +54,6 @@ Rectangle compute_player_movable_area(const render::TextRenderer& text) {
              static_cast<double>(bounds.height), static_cast<double>(area.x), static_cast<double>(area.x + area.width),
              static_cast<double>(area.y), static_cast<double>(area.y + area.height));
     return area;
-}
-
-// 弾の中心がこの範囲の外に出たら、弾の文字が画面に映らない。画面を弾の文字の大きさの半分だけ広げる（tasks.md T14 の決定10）
-Rectangle compute_bullet_alive_area(const render::TextRenderer& text, char character) {
-    const Rectangle bounds = text.glyph_bounds(character);
-    return {-bounds.width / 2.0f, -bounds.height / 2.0f, static_cast<float>(SCREEN_WIDTH) + bounds.width,
-            static_cast<float>(SCREEN_HEIGHT) + bounds.height};
 }
 
 // 埋め込んだ敵の体のテキスト。埋め込みはビルドのときに quine_pack が作るので、ないのはバグ（ADR 0006）
@@ -101,15 +100,11 @@ void Game::start(const render::TextRenderer& text, const Params& params) {
     const Vector2 start = params.player.start_position;
     player_ = Player{{std::clamp(start.x, area.x, area.x + area.width), std::clamp(start.y, area.y, area.y + area.height)}};
 
-    // 自機の弾（tasks.md T14）。弾の中心を、自機の文字の上端に置いて撃つ（決定9）
-    shot_spawn_offset_y_ = -text.glyph_bounds(PLAYER_CHAR).height / 2.0f;
-    bullet_alive_area_ = compute_bullet_alive_area(text, PLAYER_BULLET_CHAR);
+    // 自機の弾（tasks.md T14）。撃つ位置と消す範囲は定数（T16c）。文字の大きさは描く位置のずれにだけ使う
     bullet_draw_offset_ = glyph_center_offset(text, PLAYER_BULLET_CHAR);
-    const Rectangle bullet_bounds = text.glyph_bounds(PLAYER_BULLET_CHAR);
-    const Rectangle& alive = bullet_alive_area_;
-    TraceLog(LOG_INFO, "SHOT: Glyph %.2f x %.2f, spawn offset y %.2f, alive area x %.2f-%.2f, y %.2f-%.2f",
-             static_cast<double>(bullet_bounds.width), static_cast<double>(bullet_bounds.height),
-             static_cast<double>(shot_spawn_offset_y_), static_cast<double>(alive.x),
+    const Rectangle& alive = PLAYER_BULLET_ALIVE_AREA;
+    TraceLog(LOG_INFO, "SHOT: Spawn offset y %.2f, alive area x %.2f-%.2f, y %.2f-%.2f",
+             static_cast<double>(SHOT_SPAWN_OFFSET_Y), static_cast<double>(alive.x),
              static_cast<double>(alive.x + alive.width), static_cast<double>(alive.y),
              static_cast<double>(alive.y + alive.height));
     player_bullets_.clear();
@@ -207,7 +202,7 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     zakos_.remove_if([](const Enemy& zako) { return is_enemy_off_screen(zako); });
 
     // 飛んでいる弾を先に動かし、撃った弾は撃った位置に描かれるようにする
-    player_bullets_.update(dt, bullet_alive_area_);
+    player_bullets_.update(dt, PLAYER_BULLET_ALIVE_AREA);
 
     // 当たり判定（決定9）。動いたあとの位置どうしで調べ、当たった弾を消す。倒れた敵は、すべての弾を調べたあとで消す
     const Vector2 zako_displacement = {zako_velocity.x * dt, zako_velocity.y * dt};
@@ -225,7 +220,7 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     }
     // 撃つ回数は毎回求める。ホットリロードで interval が変わっても、次の判定から反映される（決定7）
     if (updates_since_shot_ >= shot_interval_updates(params.shot.interval, dt)) {
-        const Vector2 position = {player_.position.x, player_.position.y + shot_spawn_offset_y_};
+        const Vector2 position = {player_.position.x, player_.position.y + SHOT_SPAWN_OFFSET_Y};
         // 満杯なら撃たない（決定5）。撃てなかった回数を数えるのは、デバッグ機能のあるビルドだけ
         [[maybe_unused]] const bool spawned = player_bullets_.spawn(position, {0.0f, -params.shot.bullet_speed});
 #ifdef DEBUG

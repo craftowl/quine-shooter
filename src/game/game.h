@@ -35,7 +35,7 @@ inline constexpr std::size_t ZAKO_SPAWN_COUNT = 3;
 // ゲームの状態と、その更新と描画（tasks.md T12a）
 class Game {
 public:
-    // 文字の大きさから自機の動ける範囲と、弾を撃つ位置と消す範囲を決め、自機と敵を開始位置に置く。text は読み込み済み
+    // 文字の大きさから自機の動ける範囲と、弾を描く位置のずれを決め、自機と敵を開始位置に置く。text は読み込み済み
     void start(const render::TextRenderer& text, const Params& params);
     void update(const InputState& input, const Params& params, float dt);
     // text.begin() と text.end() の間で呼ぶ（begin と end は main.cpp が呼ぶ。どちらも const ではないため）
@@ -54,8 +54,6 @@ private:
 
     BulletPool<PLAYER_BULLET_CAPACITY> player_bullets_;
     int updates_since_shot_ = 0;        // 前に撃ってから呼ばれた update() の回数
-    float shot_spawn_offset_y_ = 0.0f;  // 撃つ位置の、自機の中心からのずれ（自機の文字の上端まで）。start で決める
-    Rectangle bullet_alive_area_{};     // 弾の中心がこの外に出たら消す。start で、弾の文字の大きさから決める
     Vector2 bullet_draw_offset_{};      // 弾の文字の中心を位置に合わせて描くときの、draw_text に渡す位置のずれ
 #ifdef DEBUG
     std::size_t player_bullets_dropped_ = 0;  // 満杯で撃てなかった回数の累計（tasks.md T14 の決定5）
