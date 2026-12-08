@@ -31,7 +31,7 @@ set(B "(^|[^A-Za-z0-9_])")
 set(E "([^A-Za-z0-9_]|$)")
 set(WS "[ \t]*")
 
-set(PLATFORM_MACROS "PLATFORM_WEB|__EMSCRIPTEN__|_WIN32|_MSC_VER|__MINGW32__|__APPLE__|__linux__")
+set(PLATFORM_MACROS "PLATFORM_WEB|STG_HEADLESS|__EMSCRIPTEN__|_WIN32|_MSC_VER|__MINGW32__|__APPLE__|__linux__")
 set(PLATFORM_REGEX "${B}(${PLATFORM_MACROS})${E}")
 
 # 使わない関数（ADR 0006）

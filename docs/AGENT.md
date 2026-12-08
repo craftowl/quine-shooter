@@ -63,11 +63,11 @@
   - `json::parse(text, nullptr, false)` で読み、`is_discarded()` を確かめる
   - 値は `contains()` や `is_number()` などで型を確かめてから取り出す。`at()`、`value()`、型を確かめない `get<T>()` は使わない
   - 再読み込みに失敗したら、前の値を使い続ける
-- 起動時にフォント、`params.json`、ウェーブ定義のどれかが読めなければ、ゲームを始めずにエラー画面を出す
+- 起動時にフォント、`params.json`、ウェーブ定義のどれかが読めなければ、ゲームを始めずにエラー画面を出す（ヘッドレス版は、エラー画面を出さずに、理由をログに出して終了コード 1 で終わる。ADR 0010）
   - どのファイルがなぜ読めなかったかを英語で表示し、ウィンドウを閉じるまで出し続ける
   - エラー画面は raylib に組み込まれたフォントで描く
 - 音が読めなければ、音を鳴らさずに続ける
-- ファイルは作業ディレクトリを基準にせず、実行ファイルの場所を基準に開く。`GetApplicationDirectory()` を基準にする。Web 版では仮想ファイルシステムの `/` を実行ファイルの場所とみなす（`GetApplicationDirectory()` は `"/"` を返す）
+- ファイルは作業ディレクトリを基準にせず、実行ファイルの場所を基準に開く（ヘッドレス版の台本と書き出し先は、起動の引数で渡されたまま開く。ADR 0010）。`GetApplicationDirectory()` を基準にする。Web 版では仮想ファイルシステムの `/` を実行ファイルの場所とみなす（`GetApplicationDirectory()` は `"/"` を返す）
 
 ## 命名とコメント
 
@@ -93,7 +93,7 @@
   - 入力はフレームの最初に読んで渡す
   - 乱数は自前の生成器を使い、シードはプレイのたびに同じ値にする（毎回同じ弾幕になり、覚えて攻略でき、検証でも同じ場面を再現できるため）。値は `data/params.json` の `random.seed` に置く（T12 で決めた）
 - プラットフォームで分ける `#if` は、`main.cpp` の先頭にある1つの `#if` の中だけに書く（[ADR 0004](decisions/0004-platforms.md)）。`#elif` と `#else` は同じ `#if` の一部に数える
-  - 対象のマクロは `PLATFORM_WEB`、`__EMSCRIPTEN__`、`_WIN32`、`_MSC_VER`、`__MINGW32__`、`__APPLE__`、`__linux__`
+  - 対象のマクロは `PLATFORM_WEB`、`STG_HEADLESS`（ヘッドレス版。[ADR 0010](decisions/0010-headless-capture.md)）、`__EMSCRIPTEN__`、`_WIN32`、`_MSC_VER`、`__MINGW32__`、`__APPLE__`、`__linux__`
   - CMakeLists.txt の中の分岐は対象外
   - `main.cpp` の外でプラットフォームの違いが必要になったら、`main.cpp` の中でその違いを値（「終了できるか」など）に変えてから渡す
 - 書く行数の見込みが500行を超えるタスクでは、実装する前に分割案を出して確認する
@@ -104,6 +104,7 @@
 - 動的確保をしてよいのは、起動時とデータの読み込み時（ホットリロードを含む）だけ
   - シーン遷移でも、デバッグ用のコードでも確保しない。弾や敵はプールを使い、シーンは先に用意しておく
   - ImGui の内部で起きる確保は対象外
+  - ヘッドレス版で画面を PNG に書き出すときの、raylib の中の確保は認める（ADR 0010）
 - デバッグ機能のあるビルドでは、`operator new` を置き換えて確保の回数を数える。許されない場面で確保したら `assert` で止め、1フレームの確保回数をデバッグ表示に出す
 
 ## デバッグ機能
@@ -111,7 +112,7 @@
 - `DEBUG` は CMake で `$<$<CONFIG:Debug,RelWithDebInfo>:DEBUG>` と定義する（CMake の Debug ビルドは `DEBUG` を定義しないため）
 - 開発を助けるための機能は、すべて `#ifdef DEBUG` で囲み、Release ビルドには入れない
   - 対象：ImGui と rlImGui、当たり判定の表示、FPS とオブジェクト数の表示、無敵、ステージスキップ、ホットリロード、確保の回数を数える仕組み
-- ImGui と rlImGui は、Debug と RelWithDebInfo でだけリンクする
+- ImGui と rlImGui は、Debug と RelWithDebInfo でだけリンクする。ヘッドレス版（Debug と組み合わせる）はリンクしない（ADR 0010）
 
 ## Quine の敵（[ADR 0002](decisions/0002-quine-enemy-text.md)、[ADR 0009](decisions/0009-boss-quine.md)）
 

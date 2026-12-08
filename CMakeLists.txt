@@ -14,6 +14,25 @@ endif()
 # 依存を取り込む前に決める。MSVC 以外のコンパイラでは使われない
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
+# ヘッドレス版（ADR 0010、tasks.md T16d）。raylib を PLATFORM=Memory（ソフトウェア描画、ウィンドウなし）でビルドし、
+# 入力の台本を回して画面を PNG に書く。Debug の構成でだけ使える（撮らないフレームの確保を assert で止めるため）
+option(STG_HEADLESS "ヘッドレス版をビルドする（ADR 0010）" OFF)
+if(STG_HEADLESS)
+    if(EMSCRIPTEN)
+        message(FATAL_ERROR "STG_HEADLESS は Web 版（Emscripten）では使えない（ADR 0010）")
+    endif()
+    if(is_multi_config)
+        message(FATAL_ERROR "STG_HEADLESS は構成を複数持つジェネレータ（Xcode、Visual Studio）では使えない（ADR 0010）")
+    endif()
+    if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+        message(FATAL_ERROR "STG_HEADLESS は Debug の構成でだけ使える（ADR 0010）。-DCMAKE_BUILD_TYPE=Debug を付ける")
+    endif()
+    set(PLATFORM Memory CACHE STRING "raylib のプラットフォーム" FORCE)
+elseif(PLATFORM STREQUAL "Memory")
+    # 同じビルドディレクトリで ON から OFF に戻したとき、キャッシュに残った Memory を、raylib の既定の Desktop に戻す
+    set(PLATFORM Desktop CACHE STRING "raylib のプラットフォーム" FORCE)
+endif()
+
 # 依存（ADR 0001）。SYSTEM を付けて、外部のヘッダでは警告を出さない
 include(FetchContent)
 FetchContent_Declare(
@@ -79,7 +98,6 @@ add_executable(2DShooting
     src/core/load_errors.cpp
     src/core/window.cpp
     src/debug/allocation_counter.cpp
-    src/debug/debug_overlay.cpp
     src/debug/hitbox_view.cpp
     src/debug/params_reloader.cpp
     src/game/game.cpp
@@ -88,6 +106,20 @@ add_executable(2DShooting
     src/render/error_screen.cpp
     src/render/text_renderer.cpp
 )
+
+# デバッグ表示。ヘッドレス版は ImGui を使わず、何も描かない版に差し替える（ADR 0010 の決定1）。
+# ヘッドレス版だけ、台本を回して画面を書くソースを足す
+if(STG_HEADLESS)
+    target_sources(2DShooting PRIVATE
+        src/debug/debug_overlay_headless.cpp
+        src/debug/scene_runner.cpp
+        src/debug/scene_script.cpp
+        src/debug/screen_capture.cpp
+    )
+    target_compile_definitions(2DShooting PRIVATE STG_HEADLESS)
+else()
+    target_sources(2DShooting PRIVATE src/debug/debug_overlay.cpp)
+endif()
 
 # 敵（ADR 0002、ADR 0009、design.md §4、tasks.md の T15b と T15c1）。src/enemies/ のソースは、足しても CMake の設定を
 # やり直さずにビルドに入るように、一覧を取り直して足す。quine_pack が、ソースとマスクとボスの Quine（quines/）から、
@@ -139,7 +171,12 @@ else()
     target_compile_options(2DShooting PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions)
 endif()
 
-target_link_libraries(2DShooting PRIVATE raylib nlohmann_json::nlohmann_json $<$<CONFIG:Debug,RelWithDebInfo>:rlimgui>)
+# ImGui は Debug と RelWithDebInfo でだけリンクする。ヘッドレス版はリンクしない（ADR 0010 の決定1）
+if(STG_HEADLESS)
+    target_link_libraries(2DShooting PRIVATE raylib nlohmann_json::nlohmann_json)
+else()
+    target_link_libraries(2DShooting PRIVATE raylib nlohmann_json::nlohmann_json $<$<CONFIG:Debug,RelWithDebInfo>:rlimgui>)
+endif()
 target_compile_definitions(2DShooting PRIVATE JSON_NOEXCEPTION)
 
 # Web 版（emcmake でビルドしたとき）。HTML を出力し、web/shell.html をひな形に使う

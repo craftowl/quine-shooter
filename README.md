@@ -124,6 +124,42 @@ emrun --no-browser --hostname 127.0.0.1 build/web-debug/2DShooting.html
 # ブラウザで http://127.0.0.1:6931/2DShooting.html を開く
 ```
 
+## ヘッドレス版（画面の確認の自動化）
+
+ウィンドウを開かずに、入力の台本（`tests/scenes/*.json`）のとおりにゲームを動かし、決めたフレームの画面を PNG に書く（[ADR 0010](docs/decisions/0010-headless-capture.md)）。raylib をソフトウェア描画（`PLATFORM=Memory`）でビルドする。Debug の構成でだけ使える。デバッグ表示（ImGui）は出ない。
+
+```sh
+cmake -S . -B build/headless -DCMAKE_BUILD_TYPE=Debug -DSTG_HEADLESS=ON
+cmake --build build/headless
+./build/headless/2DShooting --scene tests/scenes/enemies.json --out build/headless/captures
+# build/headless/captures/enemies_00000.png などができる
+```
+
+- 台本のパスと書き出し先は、渡されたまま（今いるディレクトリから）開く。書き出し先がなければ作る
+- フレーム N の PNG は、フレーム N の入力で、ゲームの更新を N＋1 回したあとの画面
+- すべて書けたら終了コード 0。台本などが読めない、PNG が書けないときは、理由をログに出して終了コード 1
+- CI（`.github/workflows/headless.yml`）は、`tests/scenes/` の台本をすべて動かし、PNG を成果物 `headless-captures` に保存する
+
+台本の形（どのキーも省けない。知らないキーは警告だけ）：
+
+```json
+{
+  "frames": 120,
+  "capture": [59, 119],
+  "show_hitboxes": true,
+  "input": [
+    { "from": 0, "to": 59, "hold": ["left"] }
+  ]
+}
+```
+
+| キー | 中身 |
+| --- | --- |
+| `frames` | 回すフレームの数（1〜36000 の整数） |
+| `capture` | 撮るフレームの番号（0〜`frames - 1`。小さい順で重複なし。1つ以上） |
+| `show_hitboxes` | 当たり判定の表示（真偽値） |
+| `input` | 押しているキーの範囲の並び。`from` から `to` まで（両端を含む）、`hold` のキー（`left`、`right`、`up`、`down`、`slow`）を押す。範囲が重なったら両方を押す |
+
 ## ボスの体の Quine
 
 ボス（`boss_` で始まる ID の敵）の体のテキストは、`quines/<敵ID>.cpp` に置いた本物の C++ の Quine になっている。コンパイルして実行すると、行末の空白も含めて1バイトも違わない自分を出力する（[ADR 0009](docs/decisions/0009-boss-quine.md)）。Quine は、生成ツール `tools/quine_gen/` が、マスク `data/masks/<敵ID>.txt` から作る。ゲームは、Quine のファイルをそのまま体のテキストとして埋め込む。

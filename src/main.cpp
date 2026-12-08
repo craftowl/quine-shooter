@@ -12,6 +12,8 @@
 #include "debug/debug_overlay.h"
 #include "debug/hitbox_view.h"
 #include "debug/params_reloader.h"
+#include "debug/scene_runner.h"
+#include "debug/scene_script.h"
 #include "game/game.h"
 #include "game/params.h"
 #include "render/error_screen.h"
@@ -60,10 +62,43 @@ void run_main_loop(void (*frame_func)()) {
     emscripten_set_main_loop(frame_func, 0, 1);
 }
 
+constexpr bool IS_HEADLESS = false;
+
 #ifdef DEBUG
 // Web 版では、OS のライブラリの確保が operator new を通らないので、判定しない（ADR 0007）
 constexpr bool (*OS_ALLOCATION_FILTER)() = nullptr;
 // Web 版のファイルは .data に埋め込まれ、実行中に変わらないので、ホットリロードをしない（tasks.md の T12）
+constexpr bool HOT_RELOAD_AVAILABLE = false;
+#endif
+
+}  // namespace
+}  // namespace stg
+#elif defined(STG_HEADLESS)
+namespace stg {
+namespace {
+
+// ヘッドレス版（ADR 0010）。raylib の PLATFORM=Memory で、ウィンドウを開かずに拡大率 1 の 480×640 に描く
+int open_window() {
+    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, WINDOW_TITLE);
+    TraceLog(LOG_INFO, "SCREEN: Headless");
+    return 4;
+}
+
+// エラー画面は出さない（ADR 0010 の決定9）
+constexpr const char* QUIT_HINT = "";
+
+// ヘッドレス版は run_scene で回すので、呼ばない。SetTargetFPS を呼ぶ run_desktop_loop は、macOS では
+// GetTime() がいつも 0 なので待ちから抜けられない（ADR 0010 の決定2）
+void run_main_loop([[maybe_unused]] void (*frame_func)()) {
+    assert(false);
+}
+
+constexpr bool IS_HEADLESS = true;
+
+#ifdef DEBUG
+// ウィンドウの仕組みを使わないので、OS のライブラリの確保を除く仕組みは使わない（ADR 0010 の影響）
+constexpr bool (*OS_ALLOCATION_FILTER)() = nullptr;
+// 同じ台本なら同じ画面になるように、調整値を読み直さない
 constexpr bool HOT_RELOAD_AVAILABLE = false;
 #endif
 
@@ -92,6 +127,8 @@ constexpr const char* QUIT_HINT = "Close the window to quit.";
 void run_main_loop(void (*frame_func)()) {
     run_desktop_loop(frame_func);
 }
+
+constexpr bool IS_HEADLESS = false;
 
 #ifdef DEBUG
 // 実行ファイルや共有ライブラリのコード（__TEXT）が置かれたアドレスの範囲
@@ -243,6 +280,8 @@ void run_main_loop(void (*frame_func)()) {
     run_desktop_loop(frame_func);
 }
 
+constexpr bool IS_HEADLESS = false;
+
 #ifdef DEBUG
 // Windows で OS のライブラリの確保が operator new を通るかは、確かめていない（T10）。いまは判定しない
 constexpr bool (*OS_ALLOCATION_FILTER)() = nullptr;
@@ -349,10 +388,24 @@ void error_frame() {
     EndDrawing();
 }
 
+#ifdef DEBUG
+// ヘッドレス版の台本と書き出し先（tasks.md T16d）。起動の終わりより前に読む（ADR 0007）
+std::optional<debug::SceneRun> scene_run;
+
+// ヘッドレス版の1フレーム（debug::SceneFrameFunc）。時間を使わず、update() をちょうど1回回して、いつもの render() で描く。
+// 普通の版では使わない（if constexpr で捨てられる）
+[[maybe_unused]] void scene_frame(const InputState& input, bool hitboxes) {
+    debug::begin_frame_allocations();
+    show_hitboxes = hitboxes;
+    game.update(input, params, FIXED_DT);
+    render();
+}
+#endif
+
 }  // namespace
 }  // namespace stg
 
-int main() {
+int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
 #ifdef DEBUG
     // ログの段階を決めておく（ホットリロードは、一時的に上げた段階をこの値に戻す。tasks.md の T12）
     SetTraceLogLevel(stg::debug::GAME_LOG_LEVEL);
@@ -372,10 +425,27 @@ int main() {
     // ウェーブ定義は、T20 でここに足す
     const bool font_loaded = stg::text_renderer.load(stg::FONT_FILE, scale, stg::load_errors);
     const bool params_loaded = stg::load_params_file(stg::load_errors);
-    const bool loaded = font_loaded && params_loaded;
+    bool loaded = font_loaded && params_loaded;
+#ifdef DEBUG
+    if constexpr (stg::IS_HEADLESS) {
+        stg::scene_run = stg::debug::load_scene_run(argc, argv);
+        loaded = stg::scene_run.has_value() && loaded;
+    }
+#endif
 
     if (loaded) {
         stg::game.start(stg::text_renderer, stg::params);
+#ifdef DEBUG
+        if constexpr (stg::IS_HEADLESS) {
+            // ヘッドレス版は、台本を回して終わる（ADR 0010）
+            stg::debug::end_startup_allocations();
+            const stg::debug::SceneRun& run = *stg::scene_run;
+            const bool completed = stg::debug::run_scene(run.script, stg::scene_frame, run.out_dir.c_str(), run.name.c_str());
+            stg::text_renderer.unload();
+            CloseWindow();
+            return completed ? 0 : 1;
+        }
+#endif
 #ifdef DEBUG
         stg::debug::init_overlay();
         // ここで起動が終わる。これより後は、データの読み込みの外で確保しない（ADR 0007）
@@ -386,6 +456,12 @@ int main() {
         stg::debug::shutdown_overlay();
 #endif
     } else {
+        if constexpr (stg::IS_HEADLESS) {
+            // ヘッドレス版はエラー画面を出さずに終わる（ADR 0010 の決定9）。理由は読んだところでログに出してある
+            stg::text_renderer.unload();
+            CloseWindow();
+            return 1;
+        }
         // ゲームの処理を始めずに、閉じるまでエラー画面を出し続ける
         assert(!stg::load_errors.empty());
         TraceLog(LOG_WARNING, "STARTUP: %d file(s) could not be loaded, showing the error screen",

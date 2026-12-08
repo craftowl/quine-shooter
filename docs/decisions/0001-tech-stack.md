@@ -10,6 +10,7 @@
 - 更新: 2026-10-02（GitHub Actions のアクションの固定のしかたを書き足した。コミットの SHA で固定し、リポジトリの設定で強制する。許可するのは `actions/*` だけ。emsdk のリポジトリも、CI と README でタグ `6.0.9` を指定して clone する。T11）
 - 更新: 2026-10-02（Windows 版のコンパイラを MSVC に決め、最低バージョンを Visual Studio 2026 と書いた。Windows 版に要る CMake の最低バージョン（4.2）と、macOS の Apple clang の最低バージョンも書いた。CI のランナーイメージの名前も書いた。T10）
 - 更新: 2026-11-17（ボスの Quine の生成ツールと Quine を CI でコンパイルする g++ の最低バージョンを書いた。CI の `ubuntu-24.04` の g++ 13.3.0 で確かめた。T15c2）
+- 更新: 2026-12-08（ビルド構成に、ヘッドレス版の選択肢 `STG_HEADLESS` を書き足した。T16d、ADR 0010）
 
 ## 前提（Step 0）
 
@@ -58,6 +59,8 @@ GitHub Actions のアクションは、タグではなくコミットの SHA（4
 | Release | 配布 | あり | なし | なし |
 
 デバッグ機能は `DEBUG` で切り替え、CMake で `$<$<CONFIG:Debug,RelWithDebInfo>:DEBUG>` と定義する。CMake の Debug ビルドは `DEBUG` を定義しないため。
+
+ヘッドレス版（[ADR 0010](0010-headless-capture.md)）は、4つ目の構成にはせず、CMake の選択肢 `STG_HEADLESS`（既定は OFF）で切り替える。Debug の構成とだけ組み合わせ、`build/headless` で使う。ON のときは raylib を `PLATFORM=Memory` でビルドし、ImGui と rlImGui はリンクしない。
 
 ## 理由
 

@@ -1,0 +1,49 @@
+#pragma once
+
+#ifdef DEBUG
+
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "core/input.h"
+
+namespace stg::debug {
+
+// 押しているキーの範囲（tasks.md T16d）。from から to までのフレーム（両端を含む）で、hold のキーを押している
+struct InputSpan {
+    int from = 0;
+    int to = 0;
+    InputState hold;
+};
+
+// ヘッドレス版の入力の台本（tasks.md T16d、ADR 0010）。tests/scenes/ の JSON から読む
+struct SceneScript {
+    int frames = 0;              // 回すフレームの数
+    std::vector<int> captures;   // 撮るフレームの番号（小さい順。フレーム N は、update() を N＋1 回回したあとの画面）
+    bool show_hitboxes = false;  // 当たり判定の表示（tasks.md T16 の決定12）
+    std::vector<InputSpan> input;
+
+    // frame で押しているキー。重なった範囲のキーは、どれも押しているとみなす
+    [[nodiscard]] InputState input_at(int frame) const;
+};
+
+// text（台本の中身）の型と範囲を確かめて解釈する。失敗したら、理由（英語。キーの名前を含む）を error に入れ、
+// TraceLog にも出す。知らない JSON のキーは、失敗にせず TraceLog に警告を出す（hold の中の知らない値は失敗）。
+// 起動の終わり（end_startup_allocations）より前に呼ぶ（ADR 0007）
+[[nodiscard]] std::optional<SceneScript> parse_scene_script(const char* text, std::string& error);
+
+// 起動の引数で渡された台本と書き出し先（tasks.md T16d）
+struct SceneRun {
+    SceneScript script;
+    std::string out_dir;  // 書き出し先（なければ作った）
+    std::string name;     // 台本のファイルの名前（拡張子なし）
+};
+
+// --scene と --out を読み、台本を読んで、書き出し先がなければ作る。パスは渡されたまま（作業ディレクトリから）開く
+// （ADR 0010 の決定9）。失敗したら理由を TraceLog に出して nullopt。起動の終わりより前に呼ぶ（ADR 0007）
+[[nodiscard]] std::optional<SceneRun> load_scene_run(int argc, char** argv);
+
+}  // namespace stg::debug
+
+#endif  // DEBUG

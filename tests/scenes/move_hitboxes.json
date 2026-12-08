@@ -1,0 +1,9 @@
+{
+  "frames": 120,
+  "capture": [59, 119],
+  "show_hitboxes": true,
+  "input": [
+    { "from": 0, "to": 59, "hold": ["left"] },
+    { "from": 60, "to": 119, "hold": ["right", "up", "slow"] }
+  ]
+}

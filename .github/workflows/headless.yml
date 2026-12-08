@@ -1,0 +1,49 @@
+# ヘッドレス版（raylib の PLATFORM=Memory）をビルドし、tests/scenes/ の台本をすべて動かして、撮った PNG を保存する
+# （docs/tasks.md の T16d、ADR 0010）。台本が1つでも失敗したら、このワークフローを失敗にする
+# アクションは actions/ で始まるものだけを、コミットの SHA で固定して使う（ADR 0001）
+name: Headless
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # README の「ヘッドレス版」と同じ手順。ヘッドレス版は Debug の構成でだけ使える（ADR 0010 の決定7）。
+      # 検査スクリプトもこのビルドの中で動く
+      - name: ビルドする
+        run: |
+          cmake -S . -B build/headless -DCMAKE_BUILD_TYPE=Debug -DSTG_HEADLESS=ON
+          cmake --build build/headless
+
+      # 台本ごとに動かす。失敗した台本があっても残りを動かし、最後にまとめて失敗にする
+      - name: 台本を動かす
+        run: |
+          failed=0
+          for scene in tests/scenes/*.json; do
+            echo "::group::$scene"
+            if ./build/headless/2DShooting --scene "$scene" --out captures; then
+              echo "成功: $scene"
+            else
+              echo "::error::台本が失敗した: $scene（終了コード $?）"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          ls -l captures
+          exit $failed
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: headless-captures
+          path: captures/
+          if-no-files-found: error
