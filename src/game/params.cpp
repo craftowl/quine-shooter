@@ -20,6 +20,11 @@ constexpr double MAX_SHOT_INTERVAL = 1.0;
 // 敵の HP の範囲。上限は書き間違い（2000000 など）を止めるための値（tasks.md T16 の決定11）
 constexpr double MIN_HP = 1.0;
 constexpr double MAX_HP = 10000.0;
+// 残機の最初の数の範囲、無敵の時間とボスの撃つ間隔の上限（秒）、自機の当たり判定の半径の上限（px）（tasks.md T17 の決定3）
+constexpr double MIN_LIVES = 0.0;
+constexpr double MAX_LIVES = 99.0;
+constexpr double MAX_DURATION = 10.0;
+constexpr double MAX_HITBOX_RADIUS = 32.0;
 
 // 失敗の理由を error に入れ、TraceLog に出す（ADR 0006）
 void fail(std::string& error, std::string reason) {
@@ -105,9 +110,11 @@ std::optional<float> read_speed(const json& object, const char* name, const char
     return to_positive_float(*speed, path, error);
 }
 
-// 敵の HP を整数として読む（tasks.md T16 の決定11）。小数（10.0 を含む）は型の違いとして失敗にする
-std::optional<int> read_hp(const json& object, const char* path, std::string& error) {
-    const auto it = object.find("hp");
+// 整数として読み、min 以上 max 以下かを確かめる（tasks.md T16 の決定11、T17 の決定3）。小数（10.0 を含む）は
+// 型の違いとして失敗にする
+std::optional<int> read_integer(const json& object, const char* name, double min, double max, const char* path,
+                                std::string& error) {
+    const auto it = object.find(name);
     if (it == object.end()) {
         fail(error, std::string("Missing key: ") + path);
         return std::nullopt;
@@ -117,11 +124,21 @@ std::optional<int> read_hp(const json& object, const char* path, std::string& er
         return std::nullopt;
     }
     // 整数だと確かめてから double で取り出す。とても大きい値は丸まるが、範囲の外として失敗にするので問題ない
-    const double hp = it->get<double>();
-    if (!check_range(hp, MIN_HP, true, MAX_HP, path, error)) {
+    const double number = it->get<double>();
+    if (!check_range(number, min, true, max, path, error)) {
         return std::nullopt;
     }
-    return static_cast<int>(hp);
+    return static_cast<int>(number);
+}
+
+// 0 より大きく max 以下の数を読む（秒や px）
+std::optional<float> read_positive(const json& object, const char* name, double max, const char* path,
+                                   std::string& error) {
+    const std::optional<double> number = find_number(object, name, path, error);
+    if (!number.has_value() || !check_range(*number, 0.0, false, max, path, error)) {
+        return std::nullopt;
+    }
+    return to_positive_float(*number, path, error);
 }
 
 std::optional<Vector2> read_position(const json& player, const char* name, const char* path, std::string& error) {
@@ -162,7 +179,8 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     if (player == nullptr) {
         return std::nullopt;
     }
-    warn_unknown_keys(*player, "player.", {"normal_speed", "slow_speed", "start_position"});
+    warn_unknown_keys(*player, "player.",
+                      {"normal_speed", "slow_speed", "start_position", "lives", "invincible_time", "hitbox_radius"});
 
     Params params;
     const std::optional<float> normal_speed = read_speed(*player, "normal_speed", "player.normal_speed", error);
@@ -178,9 +196,27 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     if (!start_position.has_value()) {
         return std::nullopt;
     }
+    // 残機、無敵の時間、当たり判定の大きさ（tasks.md T17 の決定3）
+    const std::optional<int> lives = read_integer(*player, "lives", MIN_LIVES, MAX_LIVES, "player.lives", error);
+    if (!lives.has_value()) {
+        return std::nullopt;
+    }
+    const std::optional<float> invincible_time =
+        read_positive(*player, "invincible_time", MAX_DURATION, "player.invincible_time", error);
+    if (!invincible_time.has_value()) {
+        return std::nullopt;
+    }
+    const std::optional<float> hitbox_radius =
+        read_positive(*player, "hitbox_radius", MAX_HITBOX_RADIUS, "player.hitbox_radius", error);
+    if (!hitbox_radius.has_value()) {
+        return std::nullopt;
+    }
     params.player.normal_speed = *normal_speed;
     params.player.slow_speed = *slow_speed;
     params.player.start_position = *start_position;
+    params.player.lives = *lives;
+    params.player.invincible_time = *invincible_time;
+    params.player.hitbox_radius = *hitbox_radius;
 
     // 自機の弾（tasks.md T14）
     const json* shot = find_object(root, "shot", "shot", error);
@@ -218,7 +254,8 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     if (!zako_dummy_speed.has_value()) {
         return std::nullopt;
     }
-    const std::optional<int> zako_dummy_hp = read_hp(*zako_dummy, "enemies.zako_dummy.hp", error);
+    const std::optional<int> zako_dummy_hp =
+        read_integer(*zako_dummy, "hp", MIN_HP, MAX_HP, "enemies.zako_dummy.hp", error);
     if (!zako_dummy_hp.has_value()) {
         return std::nullopt;
     }
@@ -226,14 +263,28 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     if (boss_dummy == nullptr) {
         return std::nullopt;
     }
-    warn_unknown_keys(*boss_dummy, "enemies.boss_dummy.", {"hp"});
-    const std::optional<int> boss_dummy_hp = read_hp(*boss_dummy, "enemies.boss_dummy.hp", error);
+    warn_unknown_keys(*boss_dummy, "enemies.boss_dummy.", {"hp", "shot_interval", "bullet_speed"});
+    const std::optional<int> boss_dummy_hp =
+        read_integer(*boss_dummy, "hp", MIN_HP, MAX_HP, "enemies.boss_dummy.hp", error);
     if (!boss_dummy_hp.has_value()) {
+        return std::nullopt;
+    }
+    // ボスの撃ち方（tasks.md T17 の決定2・3）
+    const std::optional<float> boss_dummy_shot_interval =
+        read_positive(*boss_dummy, "shot_interval", MAX_DURATION, "enemies.boss_dummy.shot_interval", error);
+    if (!boss_dummy_shot_interval.has_value()) {
+        return std::nullopt;
+    }
+    const std::optional<float> boss_dummy_bullet_speed =
+        read_speed(*boss_dummy, "bullet_speed", "enemies.boss_dummy.bullet_speed", error);
+    if (!boss_dummy_bullet_speed.has_value()) {
         return std::nullopt;
     }
     params.enemies.zako_dummy.speed = *zako_dummy_speed;
     params.enemies.zako_dummy.hp = *zako_dummy_hp;
     params.enemies.boss_dummy.hp = *boss_dummy_hp;
+    params.enemies.boss_dummy.shot_interval = *boss_dummy_shot_interval;
+    params.enemies.boss_dummy.bullet_speed = *boss_dummy_bullet_speed;
     return params;
 }
 

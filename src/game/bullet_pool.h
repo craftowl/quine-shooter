@@ -47,6 +47,15 @@ public:
         }
     }
 
+    // dt 秒ぶん動かす。消さない（画面の外に出た弾は、使う側が当たり判定のあとで remove_if で消す。tasks.md T17 の決定14）
+    void move(float dt) {
+        for (std::size_t index = 0; index < count_; ++index) {
+            Bullet& bullet = bullets_[index];
+            bullet.position.x += bullet.velocity.x * dt;
+            bullet.position.y += bullet.velocity.y * dt;
+        }
+    }
+
     // 条件に当たる弾を消す（tasks.md T16 の決定10）。弾を前から1発ずつ一度だけ predicate に渡し、true が返った弾を消す
     // （末尾の弾をそこへ移し、移してきた弾も同じ回で渡す）。predicate の中で敵の文字を壊すので、二度渡さない
     template <typename Predicate>
@@ -73,12 +82,14 @@ public:
 
     [[nodiscard]] static constexpr std::size_t capacity() { return Capacity; }
 
-private:
+    // 弾の中心が area の中（辺の上を含む）にあるか。update が消す範囲の決まり。敵弾を当たり判定のあとで消すときにも使う
+    // （tasks.md T17 の決定14）
     [[nodiscard]] static bool is_inside(Vector2 position, const Rectangle& area) {
         return position.x >= area.x && position.x <= area.x + area.width && position.y >= area.y &&
                position.y <= area.y + area.height;
     }
 
+private:
     std::array<Bullet, Capacity> bullets_{};
     std::size_t count_ = 0;
 };

@@ -12,6 +12,9 @@ struct PlayerParams {
     float normal_speed = 0.0f;  // px/秒
     float slow_speed = 0.0f;    // px/秒（Shift を押している間）
     Vector2 start_position{};   // 480×640 の座標（当たり判定の中心。復活の位置も同じ）
+    int lives = 0;                 // 残機の最初の数（tasks.md T17 の決定3）
+    float invincible_time = 0.0f;  // 秒（復活したあとの無敵の時間）
+    float hitbox_radius = 0.0f;    // px（当たり判定の円の半径）
 };
 
 struct ShotParams {
@@ -27,7 +30,9 @@ struct ZakoDummyParams {
 
 // 仮のボス boss_dummy（tasks.md T16 の決定11）。T22 で置き換える
 struct BossDummyParams {
-    int hp = 0;  // 置いたときの HP
+    int hp = 0;                  // 置いたときの HP
+    float shot_interval = 0.0f;  // 秒（撃ってから次に撃つまで。tasks.md T17 の決定2・3）
+    float bullet_speed = 0.0f;   // px/秒（自機を狙った弾の速さ）
 };
 
 // 敵ごとの値。敵 ID ごとに入れ子にする

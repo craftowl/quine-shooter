@@ -40,6 +40,10 @@ void draw_overlay(const char* reload_status, const ObjectCounts& counts, bool& s
     } else {
         ImGui::Text("Boss HP: %d / %d", counts.boss_hp, counts.boss_max_hp);
     }
+    // 敵弾と残機（tasks.md T17 の決定11）
+    ImGui::Text("Enemy bullets: %zu / %zu", counts.enemy_bullets, counts.enemy_bullet_capacity);
+    ImGui::Text("Enemy bullets dropped: %zu", counts.enemy_bullets_dropped);
+    ImGui::Text("Lives: %d", counts.lives);
     // 当たり判定の表示（決定12）。初めは切っておく
     ImGui::Checkbox("Show hitboxes", &show_hitboxes);
     // 調整値のホットリロードの最後の結果（tasks.md の T12）。失敗の理由は長いので、折り返す

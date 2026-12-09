@@ -17,11 +17,13 @@ struct HitboxView {
     std::span<const Enemy> zakos;
     std::span<const Enemy> bosses;
     std::span<const Bullet> player_bullets;
+    std::span<const Bullet> enemy_bullets;  // tasks.md T17 の決定10
     Vector2 player_position{};
+    float player_hitbox_radius = 0.0f;      // 自機の当たり判定の円の半径（params の値）
 };
 
-// 壊れていない '#' のマスの枠を赤、'$' のマスの枠を黄色、自機の当たり判定の中心を水色の円、自機の弾の位置を
-// マゼンタの点で、図形で重ねて描く。text_renderer.begin() と end() の間で、game.draw のあとに呼ぶ
+// 壊れていない '#' のマスの枠を赤、'$' のマスの枠を黄色、自機の当たり判定の円を水色、自機の弾の位置を
+// マゼンタの点、敵弾の位置をオレンジの点で、図形で重ねて描く。text_renderer.begin() と end() の間で、game.draw のあとに呼ぶ
 void draw_hitboxes(const HitboxView& view);
 
 }  // namespace stg::debug

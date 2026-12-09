@@ -27,15 +27,18 @@ inline constexpr std::size_t ZAKO_CAPACITY = 32;
 inline constexpr std::size_t BOSS_CAPACITY = 1;
 // 仮の出し方で置く雑魚の数（tasks.md T16 の決定3）
 inline constexpr std::size_t ZAKO_SPAWN_COUNT = 3;
+// 敵弾のプールの容量（tasks.md T17 の決定8）。T21・T22 で見直す
+inline constexpr std::size_t ENEMY_BULLET_CAPACITY = 1024;
 
-// 何回の update() ごとに撃つか（tasks.md T14 の決定7）。interval ÷ dt を、いちばん近い整数に丸める（最小 1）。
-// interval と dt は 0 より大きい
-[[nodiscard]] int shot_interval_updates(float interval, float dt);
+// seconds 秒が何回の update() に当たるか（tasks.md T14 の決定7、T17 の決定13）。seconds ÷ dt を、いちばん近い
+// 整数に丸める（最小 1）。seconds は 0 より大きく 10 以下、dt は 0 より大きい
+[[nodiscard]] int seconds_to_updates(float seconds, float dt);
 
 // ゲームの状態と、その更新と描画（tasks.md T12a）
 class Game {
 public:
-    // 文字の大きさから自機の動ける範囲と、弾を描く位置のずれを決め、自機と敵を開始位置に置く。text は読み込み済み
+    // 文字の大きさから自機の動ける範囲と、弾を描く位置のずれを決め、自機と敵を開始位置に置き、残機を最初の数にする。
+    // text は読み込み済み
     void start(const render::TextRenderer& text, const Params& params);
     void update(const InputState& input, const Params& params, float dt);
     // text.begin() と text.end() の間で呼ぶ（begin と end は main.cpp が呼ぶ。どちらも const ではないため）
@@ -59,6 +62,19 @@ private:
     std::size_t player_bullets_dropped_ = 0;  // 満杯で撃てなかった回数の累計（tasks.md T14 の決定5）
 #endif
 
+    // 残機と復活（tasks.md T17 の決定6・7）
+    int lives_ = 0;                    // 残機（0 で当たるとゲームオーバー）
+    int invincible_updates_ = 0;       // 無敵が残っている update() の回数。0 なら当たる
+    float player_hitbox_radius_ = 0.0f;  // 最後の update() で使った当たり判定の半径（当たり判定の表示に渡す）
+
+    // 敵弾（tasks.md T17 の決定2・8・9）
+    BulletPool<ENEMY_BULLET_CAPACITY> enemy_bullets_;
+    int updates_since_boss_shot_ = 0;  // ボスを置いてから、または前に撃ってから呼ばれた update() の回数
+    Vector2 enemy_bullet_draw_offset_{};
+#ifdef DEBUG
+    std::size_t enemy_bullets_dropped_ = 0;  // 満杯で撃てなかった回数の累計（決定8）
+#endif
+
     // 敵（tasks.md T16a）。仮の出し方で置く（決定3）
     EnemyPool<ZAKO_CAPACITY> zakos_;
     EnemyPool<BOSS_CAPACITY> bosses_;
@@ -66,8 +82,23 @@ private:
     EnemyText boss_text_{};  // ボス boss_dummy の体のテキスト
     std::array<Vector2, ZAKO_SPAWN_COUNT> zako_spawn_positions_{};  // 雑魚を置く左上。start で、雑魚の幅から決める
 
+    // 自機が何に当たったか（tasks.md T17 の決定5）
+    enum class PlayerHit { None, Bullet, Body };
+    // ログに出す、当たったものの名前（None はバグ）
+    [[nodiscard]] static const char* hit_name(PlayerHit hit);
+
     void spawn_zakos(int hp);
     void spawn_boss(int hp);
+    // 開始位置（動ける範囲に収めたもの）に自機を置く
+    void place_player_at_start(const Params& params);
+    // 自機が敵弾か敵の体に当たったか（決定4・5）。敵弾を先に調べ、当たったら体は調べない。
+    // player_displacement は、このフレームに自機が動いた分（敵弾の通り道の始点に足す）
+    [[nodiscard]] PlayerHit find_player_hit(Vector2 player_displacement, float dt) const;
+    // やられたとき（決定6）。残機を1減らす（0 ならゲームオーバーで最初の数に戻す）。敵弾をすべて消し、開始位置から
+    // 復活させて無敵にする
+    void defeat_player(PlayerHit hit, const Params& params, float dt);
+    // ボスが、撃つ瞬間の自機の位置へ向けて撃つ（決定2）
+    void shoot_from_bosses(const Params& params, float dt);
     // bullet の通り道がいちばん手前で通る生きている文字を探し、あれば壊して HP を1減らす（判定と壊すことを1つの関数で
     // 行う。tasks.md T16 の決定9・10・11）。当たったら true（弾を消す）。zako_displacement は、このフレームに雑魚が
     // 動いた分（通り道の始点に足して、雑魚から見た弾の動きで調べる）

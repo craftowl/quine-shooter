@@ -19,6 +19,11 @@ struct ObjectCounts {
     // ボスの残りの HP と、置いたときの HP（決定14、T16b の着手前に決めたことの3）。boss が 0 のときは使わない
     int boss_hp = 0;
     int boss_max_hp = 0;
+    // 敵弾の数と容量、満杯で撃てなかった回数の累計、残機（tasks.md T17 の決定11）
+    std::size_t enemy_bullets = 0;
+    std::size_t enemy_bullet_capacity = 0;
+    std::size_t enemy_bullets_dropped = 0;
+    int lives = 0;
 };
 
 // rlImGui を初期化する。InitWindow の後に1回呼ぶ

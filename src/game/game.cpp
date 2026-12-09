@@ -9,6 +9,7 @@
 
 #include "core/window.h"
 #include "enemies/zako_dummy.h"
+#include "game/collision.h"
 
 namespace stg {
 namespace {
@@ -26,6 +27,14 @@ constexpr Color PLAYER_BULLET_COLOR = RAYWHITE;
 constexpr float SHOT_SPAWN_OFFSET_Y = -3.5f;
 constexpr Rectangle PLAYER_BULLET_ALIVE_AREA = {-1.0f, -5.0f, static_cast<float>(SCREEN_WIDTH) + 2.0f,
                                                 static_cast<float>(SCREEN_HEIGHT) + 10.0f};
+
+// 敵弾の文字と色（tasks.md T17 の決定9）と、弾の中心がこの外に出たら消す範囲（画面を上下左右に 8px ずつ広げる。決定8）
+constexpr char ENEMY_BULLET_CHAR = '*';
+constexpr Color ENEMY_BULLET_COLOR = PINK;
+constexpr Rectangle ENEMY_BULLET_ALIVE_AREA = {-8.0f, -8.0f, static_cast<float>(SCREEN_WIDTH) + 16.0f,
+                                               static_cast<float>(SCREEN_HEIGHT) + 16.0f};
+// 無敵の間、自機の文字を何回の update() ごとに出したり消したりするか（決定7。約 7.5 回/秒）
+constexpr int BLINK_UPDATES = 4;
 
 // 敵の色（tasks.md T16 の決定7）。マスの大きさ（決定6）は enemy_pool.h
 constexpr Color ENEMY_BODY_COLOR = GREEN;
@@ -86,19 +95,20 @@ void draw_char_centered(const render::TextRenderer& text, char character, Vector
 
 }  // namespace
 
-int shot_interval_updates(float interval, float dt) {
-    // interval は params.json の範囲（0 より大きく 1 以下）。dt が 1/60 なら、回数は 60 を超えない
-    assert(interval > 0.0f && interval <= 1.0f && dt > 0.0f);
-    const long updates = std::lround(interval / dt);
+int seconds_to_updates(float seconds, float dt) {
+    // seconds は params.json の範囲（0 より大きく 10 以下）。dt が 1/60 なら、回数は 600 を超えない
+    assert(seconds > 0.0f && seconds <= 10.0f && dt > 0.0f);
+    const long updates = std::lround(seconds / dt);
     return updates < 1 ? 1 : static_cast<int>(updates);
 }
 
 void Game::start(const render::TextRenderer& text, const Params& params) {
     player_movable_area_ = compute_player_movable_area(text);
-    // 開始位置が動ける範囲の外でも（画面の端など）、最初のフレームから範囲の中に描くように収めておく
-    const Rectangle& area = player_movable_area_;
-    const Vector2 start = params.player.start_position;
-    player_ = Player{{std::clamp(start.x, area.x, area.x + area.width), std::clamp(start.y, area.y, area.y + area.height)}};
+    place_player_at_start(params);
+    // 残機と無敵（tasks.md T17 の決定6・7）。始めたときは無敵にしない
+    lives_ = params.player.lives;
+    invincible_updates_ = 0;
+    player_hitbox_radius_ = params.player.hitbox_radius;
 
     // 自機の弾（tasks.md T14）。撃つ位置と消す範囲は定数（T16c）。文字の大きさは描く位置のずれにだけ使う
     bullet_draw_offset_ = glyph_center_offset(text, PLAYER_BULLET_CHAR);
@@ -134,6 +144,17 @@ void Game::start(const render::TextRenderer& text, const Params& params) {
     bosses_.clear();
     spawn_zakos(params.enemies.zako_dummy.hp);
     spawn_boss(params.enemies.boss_dummy.hp);
+
+    // 敵弾（tasks.md T17）
+    enemy_bullet_draw_offset_ = glyph_center_offset(text, ENEMY_BULLET_CHAR);
+    enemy_bullets_.clear();
+}
+
+void Game::place_player_at_start(const Params& params) {
+    // 開始位置が動ける範囲の外でも（画面の端など）、最初のフレームから範囲の中に描くように収めておく
+    const Rectangle& area = player_movable_area_;
+    const Vector2 start = params.player.start_position;
+    player_ = Player{{std::clamp(start.x, area.x, area.x + area.width), std::clamp(start.y, area.y, area.y + area.height)}};
 }
 
 void Game::spawn_zakos(int hp) {
@@ -147,6 +168,90 @@ void Game::spawn_zakos(int hp) {
 void Game::spawn_boss(int hp) {
     [[maybe_unused]] const bool spawned = bosses_.spawn(boss_text_, BOSS_SPAWN_POSITION, hp);
     assert(spawned);
+    // 置いてから間隔がたってから撃つ（tasks.md T17 の決定2）
+    updates_since_boss_shot_ = 0;
+}
+
+const char* Game::hit_name(PlayerHit hit) {
+    switch (hit) {
+    case PlayerHit::Bullet:
+        return "bullet";
+    case PlayerHit::Body:
+        return "body";
+    case PlayerHit::None:
+        break;
+    }
+    assert(false && "PlayerHit::None has no name");
+    return "none";
+}
+
+Game::PlayerHit Game::find_player_hit(Vector2 player_displacement, float dt) const {
+    // 敵弾は、自機から見た通り道（前の位置に自機の動いた分を足した点から、今の位置まで）で調べる（決定4）
+    for (const Bullet& bullet : enemy_bullets_.bullets()) {
+        const Vector2 from = {bullet.position.x - bullet.velocity.x * dt + player_displacement.x,
+                              bullet.position.y - bullet.velocity.y * dt + player_displacement.y};
+        if (segment_hits_circle(from, bullet.position, player_.position, player_hitbox_radius_)) {
+            return PlayerHit::Bullet;
+        }
+    }
+    // 敵の体は、動いたあとの位置だけで調べる。倒れた敵は、この前に消してある（決定5）
+    for (const Enemy& zako : zakos_.enemies()) {
+        if (circle_hits_enemy(zako, player_.position, player_hitbox_radius_)) {
+            return PlayerHit::Body;
+        }
+    }
+    for (const Enemy& boss : bosses_.enemies()) {
+        if (circle_hits_enemy(boss, player_.position, player_hitbox_radius_)) {
+            return PlayerHit::Body;
+        }
+    }
+    return PlayerHit::None;
+}
+
+void Game::defeat_player(PlayerHit hit, const Params& params, float dt) {
+    assert(hit != PlayerHit::None);
+    const char* name = hit_name(hit);
+    if (lives_ == 0) {
+        // ゲームオーバーの仮の扱い（決定6）。残機を最初の数に戻して続ける。画面とメニューは T19
+        lives_ = params.player.lives;
+        TraceLog(LOG_INFO, "GAME: Game over (hit by %s), lives reset to %d", name, lives_);
+    } else {
+        --lives_;
+        TraceLog(LOG_INFO, "GAME: Player hit by %s, lives %d", name, lives_);
+    }
+    // 敵弾をすべて消し、開始位置から復活して無敵にする。敵、自機の弾、撃つ間隔はそのまま（決定6）
+    enemy_bullets_.clear();
+    place_player_at_start(params);
+    invincible_updates_ = seconds_to_updates(params.player.invincible_time, dt);
+}
+
+void Game::shoot_from_bosses(const Params& params, float dt) {
+    if (bosses_.count() == 0) {
+        return;
+    }
+    ++updates_since_boss_shot_;
+    if (updates_since_boss_shot_ < seconds_to_updates(params.enemies.boss_dummy.shot_interval, dt)) {
+        return;
+    }
+    updates_since_boss_shot_ = 0;
+    const float speed = params.enemies.boss_dummy.bullet_speed;
+    for (const Enemy& boss : bosses_.enemies()) {
+        // マスクの下端の中央から、撃つ瞬間の自機の位置へ向けて撃つ。同じ位置なら真下（決定2）
+        const Vector2 origin = {boss.position.x + static_cast<float>(boss.text.columns) * ENEMY_CELL_WIDTH / 2.0f,
+                                boss.position.y + static_cast<float>(boss.text.rows) * ENEMY_CELL_HEIGHT};
+        const float dx = player_.position.x - origin.x;
+        const float dy = player_.position.y - origin.y;
+        const float distance = std::sqrt(dx * dx + dy * dy);
+        const Vector2 velocity =
+            distance > 0.0f ? Vector2{dx / distance * speed, dy / distance * speed} : Vector2{0.0f, speed};
+        // 満杯なら撃たない（決定8）。撃てなかった回数を数えるのは、デバッグ機能のあるビルドだけ
+        [[maybe_unused]] const bool spawned = enemy_bullets_.spawn(origin, velocity);
+#ifdef DEBUG
+        if (!spawned) {
+            ++enemy_bullets_dropped_;
+        }
+#endif
+    }
 }
 
 bool Game::break_enemy_cell_hit_by(const Bullet& bullet, Vector2 zako_displacement, float dt) {
@@ -190,7 +295,10 @@ bool Game::break_enemy_cell_hit_by(const Bullet& bullet, Vector2 zako_displaceme
 }
 
 void Game::update(const InputState& input, const Params& params, float dt) {
+    const Vector2 player_before = player_.position;
     update_player(player_, input, params.player, player_movable_area_, dt);
+    const Vector2 player_displacement = {player_.position.x - player_before.x, player_.position.y - player_before.y};
+    player_hitbox_radius_ = params.player.hitbox_radius;
 
     // 敵を動かす（tasks.md T16 の決定4）。雑魚の速度は毎回求めるので、ホットリロードで速さを変えるとすぐ変わる。
     // ボスは動かない
@@ -211,6 +319,18 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     zakos_.remove_if([](const Enemy& zako) { return is_enemy_defeated(zako); });
     bosses_.remove_if([](const Enemy& boss) { return is_enemy_defeated(boss); });
 
+    // 自機の当たり判定（tasks.md T17 の決定5）。敵弾は動かすだけにし、画面の外に出た弾は判定のあとで消す
+    // （画面の端の近くの自機を、速い弾が1フレームで抜けても当たるように）。無敵の間は調べない
+    enemy_bullets_.move(dt);
+    if (invincible_updates_ > 0) {
+        --invincible_updates_;
+    } else if (const PlayerHit hit = find_player_hit(player_displacement, dt); hit != PlayerHit::None) {
+        defeat_player(hit, params, dt);
+    }
+    enemy_bullets_.remove_if([](const Bullet& bullet) {
+        return !BulletPool<ENEMY_BULLET_CAPACITY>::is_inside(bullet.position, ENEMY_BULLET_ALIVE_AREA);
+    });
+
     // いなくなったら、同じ update() の中ですぐ置き直す（決定3）。HP は置くときの params の値（決定11）
     if (zakos_.count() == 0) {
         spawn_zakos(params.enemies.zako_dummy.hp);
@@ -219,7 +339,7 @@ void Game::update(const InputState& input, const Params& params, float dt) {
         spawn_boss(params.enemies.boss_dummy.hp);
     }
     // 撃つ回数は毎回求める。ホットリロードで interval が変わっても、次の判定から反映される（決定7）
-    if (updates_since_shot_ >= shot_interval_updates(params.shot.interval, dt)) {
+    if (updates_since_shot_ >= seconds_to_updates(params.shot.interval, dt)) {
         const Vector2 position = {player_.position.x, player_.position.y + SHOT_SPAWN_OFFSET_Y};
         // 満杯なら撃たない（決定5）。撃てなかった回数を数えるのは、デバッグ機能のあるビルドだけ
         [[maybe_unused]] const bool spawned = player_bullets_.spawn(position, {0.0f, -params.shot.bullet_speed});
@@ -231,10 +351,11 @@ void Game::update(const InputState& input, const Params& params, float dt) {
         updates_since_shot_ = 0;
     }
     ++updates_since_shot_;
+    shoot_from_bosses(params, dt);
 }
 
 void Game::draw(const render::TextRenderer& text) const {
-    // 後に描いたものが上に重なる。ボス → 雑魚 → 自機の弾 → 自機の順（tasks.md T16 の決定8）
+    // 後に描いたものが上に重なる。ボス → 雑魚 → 自機の弾 → 敵弾 → 自機の順（tasks.md T16 の決定8、T17 の決定9）
     for (const Enemy& boss : bosses_.enemies()) {
         draw_enemy(text, boss);
     }
@@ -248,7 +369,18 @@ void Game::draw(const render::TextRenderer& text) const {
                        PLAYER_BULLET_COLOR);
     }
 
-    draw_char_centered(text, PLAYER_CHAR, player_.position, RAYWHITE);
+    const char enemy_bullet_chars[] = {ENEMY_BULLET_CHAR, '\0'};
+    for (const Bullet& bullet : enemy_bullets_.bullets()) {
+        text.draw_text(enemy_bullet_chars,
+                       {bullet.position.x - enemy_bullet_draw_offset_.x, bullet.position.y - enemy_bullet_draw_offset_.y},
+                       ENEMY_BULLET_COLOR);
+    }
+
+    // 無敵の間は、自機の文字を BLINK_UPDATES 回ごとに出したり消したりする。当たり判定の点は常に描く（T17 の決定7）
+    const bool hidden = invincible_updates_ > 0 && (invincible_updates_ / BLINK_UPDATES) % 2 == 1;
+    if (!hidden) {
+        draw_char_centered(text, PLAYER_CHAR, player_.position, RAYWHITE);
+    }
     draw_char_centered(text, HITBOX_CHAR, player_.position, HITBOX_COLOR);
 }
 
@@ -284,14 +416,20 @@ debug::ObjectCounts Game::object_counts() const {
             .boss = bosses_.count(),
             .boss_capacity = bosses_.capacity(),
             .boss_hp = bosses_.count() > 0 ? bosses_.enemies()[0].hp : 0,
-            .boss_max_hp = bosses_.count() > 0 ? bosses_.enemies()[0].max_hp : 0};
+            .boss_max_hp = bosses_.count() > 0 ? bosses_.enemies()[0].max_hp : 0,
+            .enemy_bullets = enemy_bullets_.count(),
+            .enemy_bullet_capacity = enemy_bullets_.capacity(),
+            .enemy_bullets_dropped = enemy_bullets_dropped_,
+            .lives = lives_};
 }
 
 debug::HitboxView Game::hitbox_view() const {
     return {.zakos = zakos_.enemies(),
             .bosses = bosses_.enemies(),
             .player_bullets = player_bullets_.bullets(),
-            .player_position = player_.position};
+            .enemy_bullets = enemy_bullets_.bullets(),
+            .player_position = player_.position,
+            .player_hitbox_radius = player_hitbox_radius_};
 }
 #endif
 
