@@ -22,7 +22,7 @@ struct HitboxView {
     float player_hitbox_radius = 0.0f;      // 自機の当たり判定の円の半径（params の値）
 };
 
-// 壊れていない '#' のマスの枠を赤、'$' のマスの枠を黄色、自機の当たり判定の円を水色、自機の弾の位置を
+// 壊れていない '#' のマスの枠を赤、'$' のマスの枠を黄色、自機の当たり判定の円の輪郭を水色（半径が 1px 以下なら塗りつぶす）、自機の弾の位置を
 // マゼンタの点、敵弾の位置をオレンジの点で、図形で重ねて描く。text_renderer.begin() と end() の間で、game.draw のあとに呼ぶ
 void draw_hitboxes(const HitboxView& view);
 
