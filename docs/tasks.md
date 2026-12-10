@@ -37,6 +37,7 @@
 > - 2026-12-09: 完了報告の前に動かすレビューを `/code-review low` から `/code-review medium` に戻した（AGENT.md の「作業の進め方」）。T17 で、low が指摘なしとした決定と実装に、medium が重大な指摘（1秒を超える間隔で Debug が止まる、ゲームオーバーで毎フレーム当たり続けるなど）と細かい指摘を出し、low では重大な指摘を見逃すことがわかったため（人が決めた）
 > - 2026-12-10: T19 の着手前に決めることを人が決めた（下の「T19 シーン遷移」）。リザルトへ進むクリアを T20 の行に、リザルトの点数と CONTINUE のスコアの扱いを T23 の行に回した。T16d の台本のキーの説明に、T19 で足すキーを書き足した。T19 の受け入れ基準を人が採用した
 > - 2026-12-10: T20 の着手前に決めることを人が決めた（下の「T20 の着手前に決めたこと」）。行数の見込みから、T20 を T20a（ウェーブ定義の読み込み）と T20b（ステージの進行）に分けた。雑魚のプールの容量の見直しと、ウェーブの中の時間差を T21 の行に回した。T20a の受け入れ基準を人が採用した。その途中で、台本の `waves` を省けないキーにすることと、最後のウェーブがボスのウェーブでなければ失敗にすることを決めた（人が決めた）
+> - 2026-12-10: T20b の受け入れ基準を人が採用した。満杯で置けなかった雑魚を `pool_full.json` で、`progress.*` のキーの検査を一時的にコピーした `data/` で確かめることを決めた（人が決めた）
 
 ## 進め方
 
@@ -2168,9 +2169,49 @@ T15c は、行数の見込み（約720行。書く前の見積もり）が AGENT
 
 **目的**：T20a で読んだウェーブ定義でステージを進め、ボスを倒したらリザルトへ進む。
 
-- 入れるもの：`src/game/stage_progress.h`、`.cpp`、`Game` の仮の配置の置き換え、`progress.*` のキー、敵を消す条件、満杯のときの扱い、弾のすり抜けの直し、デバッグ表示、ALL CLEAR からリザルトへ（決定3〜11）。台本の直しと新しい台本（決定12）。requirements.md、design.md §5、tasks.md の T21 の行の直し（決定1）
+- 入れるもの：`src/game/stage_progress.h`、`.cpp`、`Game` の仮の配置の置き換え、`progress.*` のキー、敵を消す条件、満杯のときの扱い、弾のすり抜けの直し、デバッグ表示、ALL CLEAR からリザルトへ（決定3〜11）。台本の直しと新しい台本（決定12）。requirements.md、design.md §5 の直し（決定1。tasks.md の T21 の行は、T20 の着手前に直した）
 
-受け入れ基準は、着手するときに決める。
+**作業**
+
+- `src/game/stage_progress.h`、`.cpp`：`StageProgress`（決定3〜5・7・10〜12）
+- `src/game/game.h`、`game.cpp`：仮の配置を消して `StageProgress` につなぐ。`is_cleared`。敵を消す条件（決定6）。自機の弾の順（決定8）。ボスの撃つ間隔の数え方（決定10）
+- `src/game/scene_manager.h`、`.cpp`：`init` に `waves`。クリアでリザルトへ（決定5・10）
+- `src/game/enemy_pool.h`：`Enemy` に `entered`（決定6）
+- `src/game/bullet_pool.h`：`BulletPool::update` を消す（決定8）。`PLAYER_BULLET_CAPACITY` と `ENEMY_BULLET_CAPACITY` を移す（決定10）
+- `src/game/params.h`、`.cpp`、`data/params.json`：`progress` の3つのキー（決定9）
+- `seconds_to_updates` の上限を 60 秒にする（決定3）
+- `src/debug/debug_overlay.h`、`.cpp`：進行の3行と `Zako dropped`（決定11）
+- `src/main.cpp`：`scenes.init` に `waves` を渡す
+- `tests/scenes/`：今の台本を直し、`stage_progress.json` と `pool_full.json` の台本を足す。`tests/scenes/waves/pool_full.json` を足す（決定12。基準を決めるときに足した）
+- `docs/requirements.md`：§1 の決定3・5 の言い回し。`docs/design.md`：§5 の `params.json` のキーの表（決定9）
+
+**受け入れ基準**（2026-12-10 に人が採用した）
+
+確かめ方のうち、次の2つは基準を決めるときに決めた（人が決めた）。
+
+- 満杯で置けなかった雑魚（決定7）：`tests/scenes/waves/pool_full.json`（1つ目のウェーブで雑魚 32 体を y = -600 に置き、2つ目のウェーブでも 32 体を置く）を使う。1つ目の雑魚は制限時間（15 秒）が過ぎても画面に残るので、2つ目はすべて置けず、ログが `spawned (0 zako, 32 dropped)` になる
+- `progress.*` のキーの検査：`params.json` は台本で選べないので、`build/headless/data`（リポジトリの `data/` へのリンク）を一時的にコピーに差し替え、コピーを壊して確かめる。リポジトリのファイルには触らない
+
+| # | 基準 | 確かめ方 |
+| --- | --- | --- |
+| 1 | 7つのビルド（Debug、RelWithDebInfo、Release、ヘッドレス版、Web 版3構成）が通り、自分のコードの警告は 0、ソースの検査は違反なし、500 行を超えるファイルがない | AI：ビルドのログ、`wc -l` |
+| 2 | プレイを始めると、画面の中央（y = 260）に `STAGE 1` が出て、敵はいない。`stage_title_time` が過ぎると最初のウェーブが出る。表示の間も、自機は動いて弾を撃つ | AI（判定）：`stage_progress.json` の PNG と `STAGE:` のログ |
+| 3 | 画面の上の外に置いた雑魚が、消えずに入ってくる。画面の下から出たら消える | AI（判定）：同じ台本の PNG とログ |
+| 4 | 次のウェーブへ、(1) 敵がいなくなったとき（倒した、画面の外に出た）と、(2) 制限時間が過ぎたときに進む。(2) では、前のウェーブの敵が残って動き続ける | AI（判定）：ログの `ended (no enemies)` と `ended (time limit)`、PNG |
+| 5 | ステージの最後のウェーブが終わると、残った敵と敵弾が消え、`STAGE n+1` が出て、次のステージが始まる | AI（判定）：PNG とログ |
+| 6 | ステージ3の最後のウェーブでボスが1体出て、倒しても置き直されない。倒すと、敵弾と残った雑魚が消え、`ALL CLEAR` が出て、`all_clear_time` のあとにリザルトへ進む | AI（判定）：`short.json` で回す台本の PNG とログ（`STAGE: All clear`、`SCENE: Game -> Result`） |
+| 7 | ゲームオーバーから CONTINUE すると、ステージ、ウェーブ、ボスの HP（壊れた文字）、残った雑魚が、そのまま続く | AI（判定）：`game_over.json`（`boss_only.json`）の PNG とログ |
+| 8 | 画面の上の端（y が約 11 より上）にある文字にも、自機の弾が当たる（すり抜けない） | AI（判定）：入ってくる途中の雑魚の、画面の上の端にある文字が壊れている PNG。AI がコードの順（`move` → 当たり判定 → 外に出た弾を消す）を読む |
+| 9 | 満杯で置けない雑魚は飛ばされ、止まらずに続く。ログに置けなかった数が出る | AI（判定）：`pool_full.json` の台本の終了コード 0 と、ログの `32 dropped` |
+| 10 | デバッグ表示に `Stage`、`Wave`、`Phase` の3行と、`Zako dropped` が出て、進行に合わせて変わる | 人：Debug の画面 |
+| 11 | `progress.*` のキーがない、型が違う、範囲の外のどれかなら、`params.json` の読み込みの失敗になる。ホットリロードで `wave_time_limit` を変えると、すぐに反映される | AI（判定）：一時的にコピーした `data/` で試し、ログを貼る（コミットしない）。人：Debug でのホットリロード |
+| 12 | すべての台本が終了コード 0 で終わり、2回動かすと PNG が1バイトも違わない。Debug で遊んでいる間、`Alloc/frame` と `Alloc violations` が 0 のまま | AI（判定）：`cmp` と終了コード。人：Debug の画面 |
+| 13 | 直した今の台本で、T17・T19 で確かめた振る舞い（被弾、残機、ゲームオーバー、CONTINUE、GIVE UP、ポーズ、メニュー）が、今までどおり起きる | AI（判定）：6つの台本の PNG とログ |
+| 14 | Release のデスクトップ版と Web 版で、本物のウェーブ定義を STAGE 1 から ALL CLEAR を経てリザルトまで一周できる | 人：Release の画面。Web 版は push のあとに Pages で |
+| 15 | push したあと、`headless.yml`、Web 版、Windows 版の CI が成功する | 人：CI を見る |
+| 16 | 文書の直し：requirements.md（決定3 の「画面の敵がすべていなくなる」、決定5 の「画面の敵と敵弾を消し」）と、design.md §5 の `params.json` のキーの表（3行） | AI：直した箇所を貼る。人：読んで、採用するかを決める |
+
+**見込みの行数**：約 250 行（書く前の見積もり。テスト用のウェーブ定義と台本は別）
 
 ## 完成のあとのタスク
 
