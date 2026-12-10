@@ -288,4 +288,26 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     return params;
 }
 
+bool load_params(const char* directory, const char* path, Params& out, LoadErrors& errors, std::string& text) {
+    const std::string full_path = std::string(directory) + path;
+    char* loaded_text = LoadFileText(full_path.c_str());
+    if (loaded_text == nullptr) {
+        TraceLog(LOG_ERROR, "PARAMS: Failed to load %s: File not found or empty", full_path.c_str());
+        errors.add(path, "File not found or empty");
+        return false;
+    }
+    std::string error;
+    const std::optional<Params> loaded = parse_params(loaded_text, error);
+    if (!loaded.has_value()) {
+        TraceLog(LOG_ERROR, "PARAMS: Failed to load %s", full_path.c_str());
+        errors.add(path, error.c_str());
+        UnloadFileText(loaded_text);
+        return false;
+    }
+    out = *loaded;
+    text = loaded_text;
+    UnloadFileText(loaded_text);
+    return true;
+}
+
 }  // namespace stg

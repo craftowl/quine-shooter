@@ -1,0 +1,32 @@
+{
+  "stages": [
+    {
+      "waves": [
+        { "enemies": [
+          { "id": "zako_dummy", "position": { "x": 196, "y": -100 } }
+        ] },
+        { "enemies": [
+          { "id": "zako_dummy", "position": { "x": 54, "y": -100 } },
+          { "id": "zako_dummy", "position": { "x": 338, "y": -100 } }
+        ] }
+      ]
+    },
+    {
+      "waves": [
+        { "enemies": [
+          { "id": "zako_dummy", "position": { "x": 196, "y": -100 } }
+        ] }
+      ]
+    },
+    {
+      "waves": [
+        { "enemies": [
+          { "id": "zako_dummy", "position": { "x": 196, "y": -100 } }
+        ] },
+        { "enemies": [
+          { "id": "boss_dummy", "position": { "x": 24, "y": 24 } }
+        ] }
+      ]
+    }
+  ]
+}

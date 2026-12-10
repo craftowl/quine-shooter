@@ -16,6 +16,7 @@
 #include "debug/scene_script.h"
 #include "game/params.h"
 #include "game/scene_manager.h"
+#include "game/wave_data.h"
 #include "render/error_screen.h"
 #include "render/text_renderer.h"
 
@@ -310,39 +311,12 @@ FixedStep fixed_step;
 render::TextRenderer text_renderer;
 LoadErrors load_errors;
 Params params;  // 調整値。起動時に読み、Debug と RelWithDebInfo ではホットリロードで書き換わる
+WaveData waves;  // ウェーブ定義（tasks.md T20）。起動時に読む。ホットリロードはしない（決定10）
 SceneManager scenes;  // 画面とゲームの状態（tasks.md T19）
 #ifdef DEBUG
 debug::ParamsReloader params_reloader;
 bool show_hitboxes = false;  // 当たり判定の表示（tasks.md T16 の決定12）。デバッグ表示のチェックボックスで切り替える
 #endif
-
-// 調整値を読む（ADR 0006 §6、tasks.md の T12）。起動時に1回だけ読み、ホットリロードにも同じテキストを渡す。
-// 読めないか解釈に失敗したら、パスと理由を errors に足す
-[[nodiscard]] bool load_params_file(LoadErrors& errors) {
-    const std::string full_path = std::string(GetApplicationDirectory()) + PARAMS_FILE;
-    char* text = LoadFileText(full_path.c_str());
-    if (text == nullptr) {
-        TraceLog(LOG_ERROR, "PARAMS: Failed to load %s: File not found or empty", full_path.c_str());
-        errors.add(PARAMS_FILE, "File not found or empty");
-        return false;
-    }
-    std::string error;
-    const std::optional<Params> loaded = parse_params(text, error);
-    if (!loaded.has_value()) {
-        TraceLog(LOG_ERROR, "PARAMS: Failed to load %s", full_path.c_str());
-        errors.add(PARAMS_FILE, error.c_str());
-        UnloadFileText(text);
-        return false;
-    }
-    params = *loaded;
-#ifdef DEBUG
-    if constexpr (HOT_RELOAD_AVAILABLE) {
-        params_reloader.start(full_path.c_str(), text);
-    }
-#endif
-    UnloadFileText(text);
-    return true;
-}
 
 void render() {
     BeginDrawing();
@@ -434,17 +408,35 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
     // Esc で終了しない（requirements.md §1）。InitWindow の中で Esc に戻されるので、InitWindow の後に呼ぶ
     SetExitKey(KEY_NULL);
 
-    // 起動時に読むファイル。1つ読めなくても残りを読み続け、読めなかったものをまとめてエラー画面に出す（ADR 0006 §6）。
-    // ウェーブ定義は、T20 でここに足す
+    // 起動時に読むファイル。1つ読めなくても残りを読み続け、読めなかったものをまとめてエラー画面に出す（ADR 0006 §6）
     const bool font_loaded = stg::text_renderer.load(stg::FONT_FILE, scale, stg::load_errors);
-    const bool params_loaded = stg::load_params_file(stg::load_errors);
+    // 調整値（tasks.md の T12）。読んだテキストを、ホットリロードの始めにも渡す
+    std::string params_text;
+    const bool params_loaded =
+        stg::load_params(GetApplicationDirectory(), stg::PARAMS_FILE, stg::params, stg::load_errors, params_text);
+#ifdef DEBUG
+    if constexpr (stg::HOT_RELOAD_AVAILABLE) {
+        if (params_loaded) {
+            const std::string params_path = std::string(GetApplicationDirectory()) + stg::PARAMS_FILE;
+            stg::params_reloader.start(params_path.c_str(), params_text.c_str());
+        }
+    }
+#endif
     bool loaded = font_loaded && params_loaded;
+    // ウェーブ定義（tasks.md T20）。ヘッドレス版は、台本で選んだファイルを作業ディレクトリから開く（決定12）
+    const char* waves_directory = GetApplicationDirectory();
+    const char* waves_path = stg::WAVES_FILE;
 #ifdef DEBUG
     if constexpr (stg::IS_HEADLESS) {
         stg::scene_run = stg::debug::load_scene_run(argc, argv);
         loaded = stg::scene_run.has_value() && loaded;
+        if (stg::scene_run.has_value()) {
+            waves_directory = "";
+            waves_path = stg::scene_run->script.waves.c_str();
+        }
     }
 #endif
+    loaded = stg::load_wave_data(waves_directory, waves_path, stg::waves, stg::load_errors) && loaded;
 
     if (loaded) {
 #ifdef DEBUG

@@ -22,9 +22,6 @@ namespace stg {
 
 // 自機の弾のプールの容量（tasks.md T14 の決定4）
 inline constexpr std::size_t PLAYER_BULLET_CAPACITY = 256;
-// 敵のプールの容量（tasks.md T16 の決定5）。雑魚は T20 で見直す。ボスは requirements.md で1体
-inline constexpr std::size_t ZAKO_CAPACITY = 32;
-inline constexpr std::size_t BOSS_CAPACITY = 1;
 // 仮の出し方で置く雑魚の数（tasks.md T16 の決定3）
 inline constexpr std::size_t ZAKO_SPAWN_COUNT = 3;
 // 敵弾のプールの容量（tasks.md T17 の決定8）。T21・T22 で見直す

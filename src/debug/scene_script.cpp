@@ -131,7 +131,7 @@ std::optional<SceneScript> parse_scene_script(const char* text, std::string& err
         fail(error, "The top level is not an object");
         return std::nullopt;
     }
-    warn_unknown_keys(root, "", {"start", "frames", "capture", "show_hitboxes", "input"});
+    warn_unknown_keys(root, "", {"start", "waves", "frames", "capture", "show_hitboxes", "input"});
 
     SceneScript script;
     // 最初の画面（tasks.md T19 の決定9）。"title" か "game"
@@ -150,6 +150,16 @@ std::optional<SceneScript> parse_scene_script(const char* text, std::string& err
         fail(error, "Unknown scene: start is \"" + start_scene + "\" (must be title or game)");
         return std::nullopt;
     }
+    // 読むウェーブ定義（tasks.md T20 の決定12）。ファイルがあるかは、読むときに確かめる
+    const json* waves = find_key(root, "waves", "waves", error);
+    if (waves == nullptr) {
+        return std::nullopt;
+    }
+    if (!waves->is_string()) {
+        fail(error, "Not a string: waves");
+        return std::nullopt;
+    }
+    script.waves = waves->get<std::string>();
     const json* frames = find_key(root, "frames", "frames", error);
     if (frames == nullptr) {
         return std::nullopt;

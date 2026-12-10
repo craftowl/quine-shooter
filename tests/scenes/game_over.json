@@ -1,5 +1,6 @@
 {
   "start": "game",
+  "waves": "data/waves/waves.json",
   "frames": 800,
   "capture": [338, 339, 350, 358, 365, 372, 755, 770, 775, 790],
   "show_hitboxes": true,

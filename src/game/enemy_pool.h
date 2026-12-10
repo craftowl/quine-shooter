@@ -16,6 +16,11 @@
 
 namespace stg {
 
+// 敵のプールの容量（tasks.md T16 の決定5）。ウェーブ定義の検査（T20 の決定7）でも使うので、ここに置く（T20 の決定10）。
+// 雑魚は T21 で見直す。ボスは requirements.md で1体
+inline constexpr std::size_t ZAKO_CAPACITY = 32;
+inline constexpr std::size_t BOSS_CAPACITY = 1;
+
 // 敵1体が持てるマスの数の上限（ボスの上限 60×24。ADR 0002）
 inline constexpr std::size_t MAX_ENEMY_CELLS = 60 * 24;
 

@@ -5,6 +5,8 @@
 #include <optional>
 #include <string>
 
+#include "core/load_errors.h"
+
 namespace stg {
 
 // 調整値（data/params.json）。キーの単位と範囲は design.md §5 の「params.json のキー」
@@ -51,5 +53,10 @@ struct Params {
 // error に入れ、TraceLog にも出す。知らないキーは、失敗にせず TraceLog に警告を出す。
 // 確保してよい範囲の中で呼ぶ（起動時は起動の間、読み直しは AllocationAllowed の中。ADR 0007）
 [[nodiscard]] std::optional<Params> parse_params(const char* text, std::string& error);
+
+// directory + path を読んで解釈し、out に入れる（ADR 0006 §6、tasks.md T20 の決定10）。読めないか解釈に失敗したら、
+// path と理由を errors に足す。読めたら、読んだテキストを text に入れる（ホットリロードの始めに渡すため）。
+// 起動の終わりより前に呼ぶ（ADR 0007）
+[[nodiscard]] bool load_params(const char* directory, const char* path, Params& out, LoadErrors& errors, std::string& text);
 
 }  // namespace stg
