@@ -1,0 +1,14 @@
+{
+  "start": "game",
+  "frames": 800,
+  "capture": [338, 339, 350, 358, 365, 372, 755, 770, 775, 790],
+  "show_hitboxes": true,
+  "input": [
+    { "from": 345, "to": 347, "hold": ["down"] },
+    { "from": 355, "to": 355, "hold": ["up"] },
+    { "from": 365, "to": 366, "hold": ["confirm"] },
+    { "from": 765, "to": 767, "hold": ["down"] },
+    { "from": 775, "to": 775, "hold": ["confirm"] },
+    { "from": 790, "to": 790, "hold": ["confirm"] }
+  ]
+}

@@ -3,6 +3,8 @@
 #include <cassert>
 #include <cmath>
 
+#include "core/window.h"
+
 namespace stg::render {
 
 bool TextRenderer::load(const char* font_path, float scale, LoadErrors& errors) {
@@ -63,6 +65,11 @@ void TextRenderer::draw_text(const char* text, Vector2 position, Color color) co
     const float zoom = camera_.zoom;
     const Vector2 snapped = {std::round(position.x * zoom) / zoom, std::round(position.y * zoom) / zoom};
     DrawTextEx(font_, text, snapped, static_cast<float>(FONT_SIZE), 0.0f, color);
+}
+
+void TextRenderer::fill_screen(Color color) const {
+    // Camera2D の中なので、480×640 の座標で塗れば画面全体になる
+    DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, color);
 }
 
 Vector2 TextRenderer::measure_text(const char* text) const {

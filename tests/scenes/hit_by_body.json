@@ -1,4 +1,5 @@
 {
+  "start": "game",
   "frames": 120,
   "capture": [17, 18, 110],
   "show_hitboxes": true,

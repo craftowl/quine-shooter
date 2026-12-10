@@ -14,8 +14,8 @@
 #include "debug/params_reloader.h"
 #include "debug/scene_runner.h"
 #include "debug/scene_script.h"
-#include "game/game.h"
 #include "game/params.h"
+#include "game/scene_manager.h"
 #include "render/error_screen.h"
 #include "render/text_renderer.h"
 
@@ -57,12 +57,14 @@ int open_window() {
 // エラー画面の閉じ方の案内。Web 版には閉じるボタンがないので、タブを閉じるまで出し続ける（ADR 0006 §6）
 constexpr const char* QUIT_HINT = "Close the tab to quit.";
 
-// タブを閉じるまで回る
-void run_main_loop(void (*frame_func)()) {
+// タブを閉じるまで回る。タイトルに QUIT を出さないので、should_quit は使わない（tasks.md T19 の決定6）
+void run_main_loop(void (*frame_func)(), [[maybe_unused]] bool (*should_quit)()) {
     emscripten_set_main_loop(frame_func, 0, 1);
 }
 
 constexpr bool IS_HEADLESS = false;
+// タブはゲームから閉じられないので、タイトルに QUIT を出さない（requirements.md §1）
+constexpr bool CAN_QUIT = false;
 
 #ifdef DEBUG
 // Web 版では、OS のライブラリの確保が operator new を通らないので、判定しない（ADR 0007）
@@ -89,11 +91,13 @@ constexpr const char* QUIT_HINT = "";
 
 // ヘッドレス版は run_scene で回すので、呼ばない。SetTargetFPS を呼ぶ run_desktop_loop は、macOS では
 // GetTime() がいつも 0 なので待ちから抜けられない（ADR 0010 の決定2）
-void run_main_loop([[maybe_unused]] void (*frame_func)()) {
+void run_main_loop([[maybe_unused]] void (*frame_func)(), [[maybe_unused]] bool (*should_quit)()) {
     assert(false);
 }
 
 constexpr bool IS_HEADLESS = true;
+// Web 版と同じく QUIT を出さない（tasks.md T19 の決定6）
+constexpr bool CAN_QUIT = false;
 
 #ifdef DEBUG
 // ウィンドウの仕組みを使わないので、OS のライブラリの確保を除く仕組みは使わない（ADR 0010 の影響）
@@ -124,11 +128,12 @@ int open_window() {
 
 constexpr const char* QUIT_HINT = "Close the window to quit.";
 
-void run_main_loop(void (*frame_func)()) {
-    run_desktop_loop(frame_func);
+void run_main_loop(void (*frame_func)(), bool (*should_quit)()) {
+    run_desktop_loop(frame_func, should_quit);
 }
 
 constexpr bool IS_HEADLESS = false;
+constexpr bool CAN_QUIT = true;
 
 #ifdef DEBUG
 // 実行ファイルや共有ライブラリのコード（__TEXT）が置かれたアドレスの範囲
@@ -276,11 +281,12 @@ int open_window() {
 
 constexpr const char* QUIT_HINT = "Close the window to quit.";
 
-void run_main_loop(void (*frame_func)()) {
-    run_desktop_loop(frame_func);
+void run_main_loop(void (*frame_func)(), bool (*should_quit)()) {
+    run_desktop_loop(frame_func, should_quit);
 }
 
 constexpr bool IS_HEADLESS = false;
+constexpr bool CAN_QUIT = true;
 
 #ifdef DEBUG
 // Windows で OS のライブラリの確保が operator new を通るかは、確かめていない（T10）。いまは判定しない
@@ -304,7 +310,7 @@ FixedStep fixed_step;
 render::TextRenderer text_renderer;
 LoadErrors load_errors;
 Params params;  // 調整値。起動時に読み、Debug と RelWithDebInfo ではホットリロードで書き換わる
-Game game;
+SceneManager scenes;  // 画面とゲームの状態（tasks.md T19）
 #ifdef DEBUG
 debug::ParamsReloader params_reloader;
 bool show_hitboxes = false;  // 当たり判定の表示（tasks.md T16 の決定12）。デバッグ表示のチェックボックスで切り替える
@@ -342,20 +348,22 @@ void render() {
     BeginDrawing();
     ClearBackground(BLACK);
     text_renderer.begin();
-    game.draw(text_renderer);
+    scenes.draw(text_renderer);
 #ifdef DEBUG
-    // 当たり判定の表示は、文字の上に、480×640 の座標で重ねる。hitbox_view() は取っておかず、すぐ渡す
-    if (show_hitboxes) {
-        debug::draw_hitboxes(game.hitbox_view());
+    // 当たり判定の表示は、文字の上に、480×640 の座標で重ねる。hitbox_view() は取っておかず、すぐ渡す。
+    // ゲームを描く画面でだけ出す（tasks.md T19 の決定8）
+    if (show_hitboxes && scenes.shows_game()) {
+        debug::draw_hitboxes(scenes.game().hitbox_view());
     }
 #endif
     text_renderer.end();
 #ifdef DEBUG
     // チェックボックスで切り替えた表示は、次のフレームから変わる
     if constexpr (HOT_RELOAD_AVAILABLE) {
-        debug::draw_overlay(params_reloader.last_status(), game.object_counts(), show_hitboxes);
+        debug::draw_overlay(params_reloader.last_status(), scene_name(scenes.scene()), scenes.game().object_counts(),
+                            show_hitboxes);
     } else {
-        debug::draw_overlay("", game.object_counts(), show_hitboxes);
+        debug::draw_overlay("", scene_name(scenes.scene()), scenes.game().object_counts(), show_hitboxes);
     }
 #endif
     EndDrawing();
@@ -375,9 +383,14 @@ void frame() {
     const InputState input = read_input();
     const int steps = fixed_step.advance(GetFrameTime());
     for (int i = 0; i < steps; ++i) {
-        game.update(input, params, FIXED_DT);
+        scenes.update(input, params, FIXED_DT);
     }
     render();
+}
+
+// タイトルで QUIT を選んだか（run_main_loop に渡す。tasks.md T19 の決定6）
+bool should_quit() {
+    return scenes.quit_requested();
 }
 
 // ゲームの処理（update）は回さず、エラー画面を描くだけ
@@ -397,7 +410,7 @@ std::optional<debug::SceneRun> scene_run;
 [[maybe_unused]] void scene_frame(const InputState& input, bool hitboxes) {
     debug::begin_frame_allocations();
     show_hitboxes = hitboxes;
-    game.update(input, params, FIXED_DT);
+    scenes.update(input, params, FIXED_DT);
     render();
 }
 #endif
@@ -434,7 +447,14 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
 #endif
 
     if (loaded) {
-        stg::game.start(stg::text_renderer, stg::params);
+#ifdef DEBUG
+        // ヘッドレス版は、台本で最初の画面を選ぶ（tasks.md T19 の決定9）
+        const stg::SceneId first =
+            stg::IS_HEADLESS && stg::scene_run->script.start_in_game ? stg::SceneId::Game : stg::SceneId::Title;
+#else
+        constexpr stg::SceneId first = stg::SceneId::Title;
+#endif
+        stg::scenes.init(stg::text_renderer, stg::params, stg::CAN_QUIT, first);
 #ifdef DEBUG
         if constexpr (stg::IS_HEADLESS) {
             // ヘッドレス版は、台本を回して終わる（ADR 0010）
@@ -451,7 +471,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
         // ここで起動が終わる。これより後は、データの読み込みの外で確保しない（ADR 0007）
         stg::debug::end_startup_allocations();
 #endif
-        stg::run_main_loop(stg::frame);
+        stg::run_main_loop(stg::frame, stg::should_quit);
 #ifdef DEBUG
         stg::debug::shutdown_overlay();
 #endif
@@ -469,7 +489,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
 #ifdef DEBUG
         stg::debug::end_startup_allocations();
 #endif
-        stg::run_main_loop(stg::error_frame);
+        stg::run_main_loop(stg::error_frame, stg::should_quit);
     }
 
     stg::text_renderer.unload();

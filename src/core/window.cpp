@@ -49,9 +49,9 @@ int open_desktop_window(bool high_dpi) {
     return quarters;
 }
 
-void run_desktop_loop(void (*frame_func)()) {
+void run_desktop_loop(void (*frame_func)(), bool (*should_quit)()) {
     SetTargetFPS(60);
-    while (!WindowShouldClose()) {
+    while (!WindowShouldClose() && !should_quit()) {
         frame_func();
     }
 }

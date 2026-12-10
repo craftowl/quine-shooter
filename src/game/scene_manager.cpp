@@ -1,0 +1,261 @@
+#include "game/scene_manager.h"
+
+#include <array>
+#include <cassert>
+
+#include "core/window.h"
+
+namespace stg {
+namespace {
+
+// 画面の並び（tasks.md T19 の決定5）。y は文字の上端、480×640 の座標。見た目の値なので、コードの定数にする
+constexpr float TITLE_HEADING_Y = 240.0f;
+constexpr float TITLE_ITEMS_Y = 340.0f;
+constexpr float HEADING_Y = 260.0f;   // ポーズ、ゲームオーバー、リザルトの見出し
+constexpr float ITEMS_Y = 300.0f;     // ポーズ、ゲームオーバー、リザルトの項目
+constexpr float ITEM_SPACING = 20.0f;  // メニューの項目の縦の間隔
+constexpr Color HEADING_COLOR = WHITE;
+constexpr Color SELECTED_COLOR = WHITE;
+constexpr Color UNSELECTED_COLOR = GRAY;
+constexpr float DIM_ALPHA = 0.6f;     // ゲームを暗くする黒の不透明度（Fade(BLACK, DIM_ALPHA) で塗る）
+constexpr const char* CURSOR = "> ";  // 選んでいる項目の左の外に描く
+
+constexpr const char* TITLE_TEXT = "QUINE SHOOTER";
+constexpr std::array<const char*, 2> TITLE_ITEMS = {"START", "QUIT"};  // QUIT はデスクトップ版だけ
+constexpr int TITLE_START = 0;
+constexpr int TITLE_QUIT = 1;
+constexpr std::array<const char*, 2> PAUSE_ITEMS = {"RESUME", "TITLE"};
+constexpr int PAUSE_RESUME = 0;
+constexpr std::array<const char*, 2> GAME_OVER_ITEMS = {"CONTINUE", "GIVE UP"};
+constexpr int GAME_OVER_CONTINUE = 0;
+
+// 押した瞬間のキー（決定3）。今は押していて、前の update() では押していなかったもの。使うのは上下、決定、ポーズだけ
+InputState pressed_keys(const InputState& now, const InputState& before) {
+    InputState pressed;
+    pressed.up = now.up && !before.up;
+    pressed.down = now.down && !before.down;
+    pressed.confirm = now.confirm && !before.confirm;
+    pressed.pause = now.pause && !before.pause;
+    return pressed;
+}
+
+// メニューで選ぶ項目を上下に動かす（決定5）。端からさらに進むと反対の端に戻る。上と下を同時に押したら動かさない
+int move_selection(int selected, int count, const InputState& pressed) {
+    assert(count > 0 && selected >= 0 && selected < count);
+    if (pressed.up && !pressed.down) {
+        return (selected + count - 1) % count;
+    }
+    if (pressed.down && !pressed.up) {
+        return (selected + 1) % count;
+    }
+    return selected;
+}
+
+// 横の中央にそろえて描く
+void draw_centered(const render::TextRenderer& text, const char* label, float y, Color color) {
+    const float width = text.measure_text(label).x;
+    text.draw_text(label, {(static_cast<float>(SCREEN_WIDTH) - width) / 2.0f, y}, color);
+}
+
+// 見出しと、縦に並んだ項目を描く。選んでいる項目は白にし、左の外に > を付ける（決定5）
+void draw_menu(const render::TextRenderer& text, const char* heading, float heading_y, const char* const* items, int count,
+               float items_y, int selected) {
+    draw_centered(text, heading, heading_y, HEADING_COLOR);
+    const float cursor_width = text.measure_text(CURSOR).x;
+    for (int index = 0; index < count; ++index) {
+        const char* label = items[index];
+        const float y = items_y + static_cast<float>(index) * ITEM_SPACING;
+        const float x = (static_cast<float>(SCREEN_WIDTH) - text.measure_text(label).x) / 2.0f;
+        const bool is_selected = index == selected;
+        text.draw_text(label, {x, y}, is_selected ? SELECTED_COLOR : UNSELECTED_COLOR);
+        if (is_selected) {
+            text.draw_text(CURSOR, {x - cursor_width, y}, SELECTED_COLOR);
+        }
+    }
+}
+
+}  // namespace
+
+const char* scene_name(SceneId id) {
+    switch (id) {
+    case SceneId::Title:
+        return "Title";
+    case SceneId::Game:
+        return "Game";
+    case SceneId::Pause:
+        return "Pause";
+    case SceneId::GameOver:
+        return "GameOver";
+    case SceneId::Result:
+        return "Result";
+    }
+    assert(false && "Unknown SceneId");
+    return "Unknown";
+}
+
+void SceneManager::init(const render::TextRenderer& text, const Params& params, bool can_quit, SceneId first) {
+    assert(first == SceneId::Title || first == SceneId::Game);
+    game_.init(text);
+    can_quit_ = can_quit;
+    quit_requested_ = false;
+    scene_ = first;
+    selected_ = 0;
+    previous_input_ = InputState{};
+    if (first == SceneId::Game) {
+        game_.reset(params);
+    }
+    TraceLog(LOG_INFO, "SCENE: Start at %s", scene_name(scene_));
+}
+
+void SceneManager::change_scene(SceneId next) {
+    TraceLog(LOG_INFO, "SCENE: %s -> %s", scene_name(scene_), scene_name(next));
+    scene_ = next;
+    selected_ = 0;
+}
+
+void SceneManager::update(const InputState& input, const Params& params, float dt) {
+    // 1回の update() で変わる画面は1つまで。変わった先の画面の処理は、次の update() から始める（決定6）
+    const InputState pressed = pressed_keys(input, previous_input_);
+    switch (scene_) {
+    case SceneId::Title:
+        update_title(pressed, params);
+        break;
+    case SceneId::Game:
+        update_game(input, pressed, params, dt);
+        break;
+    case SceneId::Pause:
+        update_pause(pressed);
+        break;
+    case SceneId::GameOver:
+        update_game_over(pressed, params, dt);
+        break;
+    case SceneId::Result:
+        update_result(pressed);
+        break;
+    }
+    // どの画面でも覚える。画面が変わっても覚え直さない（決定3）
+    previous_input_ = input;
+}
+
+void SceneManager::update_title(const InputState& pressed, const Params& params) {
+    const int count = can_quit_ ? 2 : 1;
+    selected_ = move_selection(selected_, count, pressed);
+    if (!pressed.confirm) {
+        return;
+    }
+    if (selected_ == TITLE_START) {
+        game_.reset(params);
+        change_scene(SceneId::Game);
+    } else if (selected_ == TITLE_QUIT) {
+        assert(can_quit_);
+        quit_requested_ = true;
+        TraceLog(LOG_INFO, "SCENE: Quit requested");
+    }
+}
+
+void SceneManager::update_game(const InputState& input, const InputState& pressed, const Params& params, float dt) {
+    // ポーズを押した update() では、ゲームを進めない（ポーズの画面は、押す前の状態。決定6）
+    if (pressed.pause) {
+        change_scene(SceneId::Pause);
+        return;
+    }
+    game_.update(input, params, dt);
+    if (game_.is_game_over()) {
+        change_scene(SceneId::GameOver);
+    }
+}
+
+void SceneManager::update_pause(const InputState& pressed) {
+    if (pressed.pause) {
+        change_scene(SceneId::Game);
+        return;
+    }
+    selected_ = move_selection(selected_, static_cast<int>(PAUSE_ITEMS.size()), pressed);
+    if (pressed.confirm) {
+        change_scene(selected_ == PAUSE_RESUME ? SceneId::Game : SceneId::Title);
+    }
+}
+
+void SceneManager::update_game_over(const InputState& pressed, const Params& params, float dt) {
+    selected_ = move_selection(selected_, static_cast<int>(GAME_OVER_ITEMS.size()), pressed);
+    if (!pressed.confirm) {
+        return;
+    }
+    if (selected_ == GAME_OVER_CONTINUE) {
+        game_.continue_play(params, dt);
+        change_scene(SceneId::Game);
+    } else {
+        change_scene(SceneId::Result);
+    }
+}
+
+void SceneManager::update_result(const InputState& pressed) {
+    if (pressed.confirm) {
+        change_scene(SceneId::Title);
+    }
+}
+
+void SceneManager::draw(const render::TextRenderer& text) const {
+    switch (scene_) {
+    case SceneId::Title:
+        draw_title(text);
+        break;
+    case SceneId::Game:
+        game_.draw(text);
+        break;
+    case SceneId::Pause:
+        draw_pause(text);
+        break;
+    case SceneId::GameOver:
+        draw_game_over(text);
+        break;
+    case SceneId::Result:
+        draw_result(text);
+        break;
+    }
+}
+
+void SceneManager::draw_title(const render::TextRenderer& text) const {
+    const int count = can_quit_ ? 2 : 1;
+    draw_menu(text, TITLE_TEXT, TITLE_HEADING_Y, TITLE_ITEMS.data(), count, TITLE_ITEMS_Y, selected_);
+}
+
+void SceneManager::draw_pause(const render::TextRenderer& text) const {
+    // 止まったゲームを暗くして、その上にメニューを重ねる（決定5）
+    game_.draw(text);
+    text.fill_screen(Fade(BLACK, DIM_ALPHA));
+    draw_menu(text, "PAUSE", HEADING_Y, PAUSE_ITEMS.data(), static_cast<int>(PAUSE_ITEMS.size()), ITEMS_Y, selected_);
+}
+
+void SceneManager::draw_game_over(const render::TextRenderer& text) const {
+    game_.draw(text);
+    text.fill_screen(Fade(BLACK, DIM_ALPHA));
+    draw_menu(text, "GAME OVER", HEADING_Y, GAME_OVER_ITEMS.data(), static_cast<int>(GAME_OVER_ITEMS.size()), ITEMS_Y,
+              selected_);
+}
+
+void SceneManager::draw_result(const render::TextRenderer& text) const {
+    // 選ぶものがないので、> を付けず白で描く（決定5）。点数は T23 で RESULT と PRESS ENTER の間に入れる
+    draw_centered(text, "RESULT", HEADING_Y, HEADING_COLOR);
+    draw_centered(text, "PRESS ENTER", ITEMS_Y, SELECTED_COLOR);
+}
+
+bool SceneManager::quit_requested() const {
+    return quit_requested_;
+}
+
+SceneId SceneManager::scene() const {
+    return scene_;
+}
+
+bool SceneManager::shows_game() const {
+    return scene_ == SceneId::Game || scene_ == SceneId::Pause || scene_ == SceneId::GameOver;
+}
+
+#ifdef DEBUG
+const Game& SceneManager::game() const {
+    return game_;
+}
+#endif
+
+}  // namespace stg

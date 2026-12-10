@@ -102,13 +102,8 @@ int seconds_to_updates(float seconds, float dt) {
     return updates < 1 ? 1 : static_cast<int>(updates);
 }
 
-void Game::start(const render::TextRenderer& text, const Params& params) {
+void Game::init(const render::TextRenderer& text) {
     player_movable_area_ = compute_player_movable_area(text);
-    place_player_at_start(params);
-    // 残機と無敵（tasks.md T17 の決定6・7）。始めたときは無敵にしない
-    lives_ = params.player.lives;
-    invincible_updates_ = 0;
-    player_hitbox_radius_ = params.player.hitbox_radius;
 
     // 自機の弾（tasks.md T14）。撃つ位置と消す範囲は定数（T16c）。文字の大きさは描く位置のずれにだけ使う
     bullet_draw_offset_ = glyph_center_offset(text, PLAYER_BULLET_CHAR);
@@ -117,9 +112,6 @@ void Game::start(const render::TextRenderer& text, const Params& params) {
              static_cast<double>(SHOT_SPAWN_OFFSET_Y), static_cast<double>(alive.x),
              static_cast<double>(alive.x + alive.width), static_cast<double>(alive.y),
              static_cast<double>(alive.y + alive.height));
-    player_bullets_.clear();
-    // 最初の update() で撃つように、撃つ回数に達した状態にしておく（決定8）
-    updates_since_shot_ = std::numeric_limits<int>::max();
 
     // 敵（tasks.md T16a）。位置はマスクの左上（決定6）
     zako_text_ = find_embedded_enemy(ZAKO_ID);
@@ -140,14 +132,41 @@ void Game::start(const render::TextRenderer& text, const Params& params) {
              static_cast<double>(BOSS_SPAWN_POSITION.x), static_cast<double>(BOSS_SPAWN_POSITION.y),
              static_cast<double>(zako[0].x), static_cast<double>(zako[0].y), static_cast<double>(zako[1].x),
              static_cast<double>(zako[1].y), static_cast<double>(zako[2].x), static_cast<double>(zako[2].y));
+
+    // 敵弾（tasks.md T17）
+    enemy_bullet_draw_offset_ = glyph_center_offset(text, ENEMY_BULLET_CHAR);
+}
+
+void Game::reset(const Params& params) {
+    place_player_at_start(params);
+    // 残機と無敵（tasks.md T17 の決定6・7）。始めたときは無敵にしない
+    lives_ = params.player.lives;
+    game_over_ = false;
+    invincible_updates_ = 0;
+    player_hitbox_radius_ = params.player.hitbox_radius;
+
+    player_bullets_.clear();
+    // 最初の update() で撃つように、撃つ回数に達した状態にしておく（T14 の決定8、T19 の決定6）
+    updates_since_shot_ = std::numeric_limits<int>::max();
+
     zakos_.clear();
     bosses_.clear();
     spawn_zakos(params.enemies.zako_dummy.hp);
     spawn_boss(params.enemies.boss_dummy.hp);
-
-    // 敵弾（tasks.md T17）
-    enemy_bullet_draw_offset_ = glyph_center_offset(text, ENEMY_BULLET_CHAR);
     enemy_bullets_.clear();
+    TraceLog(LOG_INFO, "GAME: Reset, lives %d", lives_);
+}
+
+bool Game::is_game_over() const {
+    return game_over_;
+}
+
+void Game::continue_play(const Params& params, float dt) {
+    assert(game_over_);
+    lives_ = params.player.lives;
+    game_over_ = false;
+    TraceLog(LOG_INFO, "GAME: Continue, lives reset to %d", lives_);
+    respawn_player(params, dt);
 }
 
 void Game::place_player_at_start(const Params& params) {
@@ -212,14 +231,18 @@ void Game::defeat_player(PlayerHit hit, const Params& params, float dt) {
     assert(hit != PlayerHit::None);
     const char* name = hit_name(hit);
     if (lives_ == 0) {
-        // ゲームオーバーの仮の扱い（決定6）。残機を最初の数に戻して続ける。画面とメニューは T19
-        lives_ = params.player.lives;
-        TraceLog(LOG_INFO, "GAME: Game over (hit by %s), lives reset to %d", name, lives_);
-    } else {
-        --lives_;
-        TraceLog(LOG_INFO, "GAME: Player hit by %s, lives %d", name, lives_);
+        // ゲームオーバー（T19 の決定6）。当たった瞬間のまま止め、残機を戻すことと復活は continue_play で行う
+        game_over_ = true;
+        TraceLog(LOG_INFO, "GAME: Game over (hit by %s)", name);
+        return;
     }
-    // 敵弾をすべて消し、開始位置から復活して無敵にする。敵、自機の弾、撃つ間隔はそのまま（決定6）
+    --lives_;
+    TraceLog(LOG_INFO, "GAME: Player hit by %s, lives %d", name, lives_);
+    respawn_player(params, dt);
+}
+
+void Game::respawn_player(const Params& params, float dt) {
+    // 敵弾をすべて消し、開始位置から復活して無敵にする。敵、自機の弾、撃つ間隔はそのまま（T17 の決定6）
     enemy_bullets_.clear();
     place_player_at_start(params);
     invincible_updates_ = seconds_to_updates(params.player.invincible_time, dt);
@@ -295,6 +318,7 @@ bool Game::break_enemy_cell_hit_by(const Bullet& bullet, Vector2 zako_displaceme
 }
 
 void Game::update(const InputState& input, const Params& params, float dt) {
+    assert(!game_over_);
     const Vector2 player_before = player_.position;
     update_player(player_, input, params.player, player_movable_area_, dt);
     const Vector2 player_displacement = {player_.position.x - player_before.x, player_.position.y - player_before.y};
@@ -326,6 +350,11 @@ void Game::update(const InputState& input, const Params& params, float dt) {
         --invincible_updates_;
     } else if (const PlayerHit hit = find_player_hit(player_displacement, dt); hit != PlayerHit::None) {
         defeat_player(hit, params, dt);
+        // ゲームオーバーなら、この update() の残り（敵弾を消す、置き直す、撃つ）を飛ばし、当たった瞬間のまま止める
+        // （T19 の決定6）
+        if (game_over_) {
+            return;
+        }
     }
     enemy_bullets_.remove_if([](const Bullet& bullet) {
         return !BulletPool<ENEMY_BULLET_CAPACITY>::is_inside(bullet.position, ENEMY_BULLET_ALIVE_AREA);

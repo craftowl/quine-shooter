@@ -20,7 +20,7 @@ void shutdown_overlay() {
     rlImGuiShutdown();
 }
 
-void draw_overlay(const char* reload_status, const ObjectCounts& counts, bool& show_hitboxes) {
+void draw_overlay(const char* reload_status, const char* scene, const ObjectCounts& counts, bool& show_hitboxes) {
     rlImGuiBegin();
     ImGui::SetNextWindowPos(ImVec2(8.0f, 8.0f), ImGuiCond_FirstUseEver);
     ImGui::Begin("Debug", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
@@ -29,6 +29,8 @@ void draw_overlay(const char* reload_status, const ObjectCounts& counts, bool& s
     // 前のフレームの確保回数と、起動後の違反の累計（ADR 0007）
     ImGui::Text("Alloc/frame: %d", last_frame_allocations());
     ImGui::Text("Alloc violations: %d", allocation_violations());
+    // 今の画面（tasks.md T19 の決定8）
+    ImGui::Text("Scene: %s", scene);
     // オブジェクトの数（tasks.md T14）
     ImGui::Text("Player bullets: %zu / %zu", counts.player_bullets, counts.player_bullet_capacity);
     ImGui::Text("Player bullets dropped: %zu", counts.player_bullets_dropped);

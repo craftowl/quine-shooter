@@ -88,8 +88,13 @@ bool read_hold(const json& hold, const std::string& path, InputState& keys, std:
             keys.down = true;
         } else if (key == "slow") {
             keys.slow = true;
+        } else if (key == "confirm") {
+            keys.confirm = true;
+        } else if (key == "pause") {
+            keys.pause = true;
         } else {
-            fail(error, "Unknown key name: " + item + " is \"" + key + "\" (must be left, right, up, down or slow)");
+            fail(error, "Unknown key name: " + item + " is \"" + key +
+                            "\" (must be left, right, up, down, slow, confirm or pause)");
             return false;
         }
     }
@@ -109,6 +114,8 @@ InputState SceneScript::input_at(int frame) const {
         keys.up = keys.up || span.hold.up;
         keys.down = keys.down || span.hold.down;
         keys.slow = keys.slow || span.hold.slow;
+        keys.confirm = keys.confirm || span.hold.confirm;
+        keys.pause = keys.pause || span.hold.pause;
     }
     return keys;
 }
@@ -124,9 +131,25 @@ std::optional<SceneScript> parse_scene_script(const char* text, std::string& err
         fail(error, "The top level is not an object");
         return std::nullopt;
     }
-    warn_unknown_keys(root, "", {"frames", "capture", "show_hitboxes", "input"});
+    warn_unknown_keys(root, "", {"start", "frames", "capture", "show_hitboxes", "input"});
 
     SceneScript script;
+    // 最初の画面（tasks.md T19 の決定9）。"title" か "game"
+    const json* start = find_key(root, "start", "start", error);
+    if (start == nullptr) {
+        return std::nullopt;
+    }
+    if (!start->is_string()) {
+        fail(error, "Not a string: start");
+        return std::nullopt;
+    }
+    const std::string start_scene = start->get<std::string>();
+    if (start_scene == "game") {
+        script.start_in_game = true;
+    } else if (start_scene != "title") {
+        fail(error, "Unknown scene: start is \"" + start_scene + "\" (must be title or game)");
+        return std::nullopt;
+    }
     const json* frames = find_key(root, "frames", "frames", error);
     if (frames == nullptr) {
         return std::nullopt;

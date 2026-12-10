@@ -19,6 +19,7 @@ struct InputSpan {
 
 // ヘッドレス版の入力の台本（tasks.md T16d、ADR 0010）。tests/scenes/ の JSON から読む
 struct SceneScript {
+    bool start_in_game = false;  // 最初の画面がゲームか（false ならタイトル。tasks.md T19 の決定9）
     int frames = 0;              // 回すフレームの数
     std::vector<int> captures;   // 撮るフレームの番号（小さい順。フレーム N は、update() を N＋1 回回したあとの画面）
     bool show_hitboxes = false;  // 当たり判定の表示（tasks.md T16 の決定12）

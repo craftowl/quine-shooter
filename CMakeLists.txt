@@ -104,6 +104,7 @@ add_executable(2DShooting
     src/game/game.cpp
     src/game/params.cpp
     src/game/player.cpp
+    src/game/scene_manager.cpp
     src/render/error_screen.cpp
     src/render/text_renderer.cpp
 )

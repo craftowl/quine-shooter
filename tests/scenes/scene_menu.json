@@ -1,0 +1,17 @@
+{
+  "start": "title",
+  "frames": 150,
+  "capture": [0, 10, 59, 60, 75, 81, 90, 100, 120, 130, 140],
+  "show_hitboxes": true,
+  "input": [
+    { "from": 10, "to": 12, "hold": ["confirm"] },
+    { "from": 60, "to": 62, "hold": ["pause"] },
+    { "from": 70, "to": 74, "hold": ["down"] },
+    { "from": 80, "to": 80, "hold": ["down"] },
+    { "from": 90, "to": 90, "hold": ["pause"] },
+    { "from": 110, "to": 110, "hold": ["pause"] },
+    { "from": 120, "to": 120, "hold": ["up"] },
+    { "from": 130, "to": 130, "hold": ["confirm"] },
+    { "from": 140, "to": 140, "hold": ["confirm"] }
+  ]
+}

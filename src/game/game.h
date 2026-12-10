@@ -37,12 +37,22 @@ inline constexpr std::size_t ENEMY_BULLET_CAPACITY = 1024;
 // ゲームの状態と、その更新と描画（tasks.md T12a）
 class Game {
 public:
-    // 文字の大きさから自機の動ける範囲と、弾を描く位置のずれを決め、自機と敵を開始位置に置き、残機を最初の数にする。
-    // text は読み込み済み
-    void start(const render::TextRenderer& text, const Params& params);
+    // 起動時に1回だけ呼ぶ。文字の大きさから、自機の動ける範囲と弾を描く位置のずれを決め、敵のテキストを探し、
+    // 雑魚を置く位置を決める（tasks.md T19 の決定6）。text は読み込み済み
+    void init(const render::TextRenderer& text);
+    // プレイを始めるたびに呼ぶ（タイトルで START を選んだとき）。自機を開始位置に置き、残機を最初の数にし、
+    // 弾をすべて消し、敵を置き直し、撃つ間隔を数え直す（決定6）。init のあとに呼ぶ
+    void reset(const Params& params);
+    // ゲームオーバーの間は呼ばない（呼んだらバグ）
     void update(const InputState& input, const Params& params, float dt);
     // text.begin() と text.end() の間で呼ぶ（begin と end は main.cpp が呼ぶ。どちらも const ではないため）
     void draw(const render::TextRenderer& text) const;
+
+    // 残機 0 で当たったか（tasks.md T19 の決定6）。reset と continue_play で false に戻る
+    [[nodiscard]] bool is_game_over() const;
+    // CONTINUE（requirements.md §1）。残機を最初の数に戻し、敵弾をすべて消し、開始位置から復活させて無敵にする
+    // （T17 の決定6 で、やられたときにすることと同じ）。ゲームオーバーの間だけ呼ぶ
+    void continue_play(const Params& params, float dt);
 
 #ifdef DEBUG
     // デバッグ表示に出すオブジェクトの数（tasks.md T14 の決定11）
@@ -64,6 +74,7 @@ private:
 
     // 残機と復活（tasks.md T17 の決定6・7）
     int lives_ = 0;                    // 残機（0 で当たるとゲームオーバー）
+    bool game_over_ = false;           // 残機 0 で当たった（tasks.md T19 の決定6）
     int invincible_updates_ = 0;       // 無敵が残っている update() の回数。0 なら当たる
     float player_hitbox_radius_ = 0.0f;  // 最後の update() で使った当たり判定の半径（当たり判定の表示に渡す）
 
@@ -94,9 +105,11 @@ private:
     // 自機が敵弾か敵の体に当たったか（決定4・5）。敵弾を先に調べ、当たったら体は調べない。
     // player_displacement は、このフレームに自機が動いた分（敵弾の通り道の始点に足す）
     [[nodiscard]] PlayerHit find_player_hit(Vector2 player_displacement, float dt) const;
-    // やられたとき（決定6）。残機を1減らす（0 ならゲームオーバーで最初の数に戻す）。敵弾をすべて消し、開始位置から
-    // 復活させて無敵にする
+    // やられたとき（決定6）。残機が 0 ならゲームオーバーにする（T19 の決定6。復活は continue_play で）。
+    // そうでなければ、残機を1減らし、敵弾をすべて消し、開始位置から復活させて無敵にする
     void defeat_player(PlayerHit hit, const Params& params, float dt);
+    // 敵弾をすべて消し、開始位置から復活させて無敵にする（T17 の決定6）
+    void respawn_player(const Params& params, float dt);
     // ボスが、撃つ瞬間の自機の位置へ向けて撃つ（決定2）
     void shoot_from_bosses(const Params& params, float dt);
     // bullet の通り道がいちばん手前で通る生きている文字を探し、あれば壊して HP を1減らす（判定と壊すことを1つの関数で

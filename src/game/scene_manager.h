@@ -1,0 +1,59 @@
+#pragma once
+
+#include "core/input.h"
+#include "game/game.h"
+#include "game/params.h"
+#include "render/text_renderer.h"
+
+namespace stg {
+
+// 画面（tasks.md T19 の決定2）
+enum class SceneId { Title, Game, Pause, GameOver, Result };
+
+// 画面の名前（ログとデバッグ表示に使う。Title、Game、Pause、GameOver、Result）
+[[nodiscard]] const char* scene_name(SceneId id);
+
+// 画面の切り替え（tasks.md T19）。ゲームの状態（Game）と、メニューで選んでいる項目を持つ
+class SceneManager {
+public:
+    // 起動時に1回だけ呼ぶ。text は読み込み済み。can_quit はタイトルに QUIT を出すか（main.cpp がプラットフォームから決める）。
+    // first は最初の画面（Title か Game。ヘッドレス版は台本で選ぶ。決定9）
+    void init(const render::TextRenderer& text, const Params& params, bool can_quit, SceneId first);
+    void update(const InputState& input, const Params& params, float dt);
+    // text.begin() と text.end() の間で呼ぶ
+    void draw(const render::TextRenderer& text) const;
+
+    // タイトルで QUIT を選んだか（main.cpp がループを抜けるのに使う）
+    [[nodiscard]] bool quit_requested() const;
+    [[nodiscard]] SceneId scene() const;
+    // ゲームの画面を描いているか（ゲーム、ポーズ、ゲームオーバー）。当たり判定の表示を出すかに使う
+    [[nodiscard]] bool shows_game() const;
+#ifdef DEBUG
+    // デバッグ表示と当たり判定の表示に渡すため
+    [[nodiscard]] const Game& game() const;
+#endif
+
+private:
+    Game game_;
+    SceneId scene_ = SceneId::Title;
+    int selected_ = 0;           // メニューで選んでいる項目（画面に入るたびに 0）
+    InputState previous_input_;  // 前の update() の入力（押した瞬間を求める。決定3）
+    bool can_quit_ = false;
+    bool quit_requested_ = false;
+
+    // 画面を変え、選んでいる項目を 0 に戻し、ログ（SCENE: Title -> Game）を出す
+    void change_scene(SceneId next);
+
+    // 画面ごとの処理（決定2）。pressed は、この update() で押した瞬間のキー（決定3）
+    void update_title(const InputState& pressed, const Params& params);
+    void update_game(const InputState& input, const InputState& pressed, const Params& params, float dt);
+    void update_pause(const InputState& pressed);
+    void update_game_over(const InputState& pressed, const Params& params, float dt);
+    void update_result(const InputState& pressed);
+    void draw_title(const render::TextRenderer& text) const;
+    void draw_pause(const render::TextRenderer& text) const;
+    void draw_game_over(const render::TextRenderer& text) const;
+    void draw_result(const render::TextRenderer& text) const;
+};
+
+}  // namespace stg

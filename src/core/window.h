@@ -19,7 +19,8 @@ int choose_scale_quarters(int available_width, int available_height, float pixel
 // high_dpi のときは、ウィンドウの大きさ（ポイント）の pixel_ratio 倍のピクセルで描く（macOS の Retina では 2 倍）
 int open_desktop_window(bool high_dpi);
 
-// デスクトップ版のメインループ。Esc では閉じないので（SetExitKey）、閉じるボタンを押すまで回る
-void run_desktop_loop(void (*frame_func)());
+// デスクトップ版のメインループ。Esc では閉じないので（SetExitKey）、閉じるボタンを押すか、should_quit が true を返すまで回る
+// （tasks.md T19 の決定6）
+void run_desktop_loop(void (*frame_func)(), bool (*should_quit)());
 
 }  // namespace stg

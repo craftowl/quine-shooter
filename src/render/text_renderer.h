@@ -26,6 +26,9 @@ public:
 
     // position は 480×640 の座標。画面のピクセルに合わせて丸めて描く
     void draw_text(const char* text, Vector2 position, Color color) const;
+    // 480×640 の画面全体を color で塗る（フェードなどの、画面全体にかける効果に使う。AGENT.md、tasks.md T19 の決定5）。
+    // begin と end の間で呼ぶ
+    void fill_screen(Color color) const;
     // 描いたときの幅と高さ（480×640 の座標）
     [[nodiscard]] Vector2 measure_text(const char* text) const;
     // 文字を draw_text で (0, 0) に描いたときに、点や線が実際に描かれる範囲（480×640 の座標）

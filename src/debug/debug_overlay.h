@@ -32,10 +32,10 @@ void init_overlay();
 // rlImGui を片付ける。CloseWindow の前に1回呼ぶ
 void shutdown_overlay();
 
-// FPS、1フレームの時間、確保の回数、オブジェクトの数、調整値の最後の読み直しの結果（reload_status。空なら出さない）と、
-// 当たり判定の表示のチェックボックス（show_hitboxes を書き換える。tasks.md T16 の決定12）を ImGui で描く。
-// render() の中、EndDrawing の前に呼ぶ
-void draw_overlay(const char* reload_status, const ObjectCounts& counts, bool& show_hitboxes);
+// FPS、1フレームの時間、確保の回数、今の画面の名前、オブジェクトの数、調整値の最後の読み直しの結果（reload_status。空なら
+// 出さない）と、当たり判定の表示のチェックボックス（show_hitboxes を書き換える。tasks.md T16 の決定12）を ImGui で描く。
+// scene は今の画面の名前（scene_name の結果。tasks.md T19 の決定8）。render() の中、EndDrawing の前に呼ぶ
+void draw_overlay(const char* reload_status, const char* scene, const ObjectCounts& counts, bool& show_hitboxes);
 
 }  // namespace stg::debug
 
