@@ -5,7 +5,6 @@
 #include <cmath>
 #include <limits>
 #include <optional>
-#include <string_view>
 
 #include "core/window.h"
 #include "enemies/zako_dummy.h"
@@ -39,12 +38,6 @@ constexpr int BLINK_UPDATES = 4;
 // 敵の色（tasks.md T16 の決定7）。マスの大きさ（決定6）は enemy_pool.h
 constexpr Color ENEMY_BODY_COLOR = GREEN;
 constexpr Color ENEMY_WEAK_POINT_COLOR = YELLOW;  // 弱点の $（ADR 0002 のルール4）
-// 仮の出し方（決定3）。T20 のウェーブ定義で置き換える
-constexpr std::string_view ZAKO_ID = "zako_dummy";
-constexpr std::string_view BOSS_ID = "boss_dummy";
-constexpr Vector2 BOSS_SPAWN_POSITION = {24.0f, 24.0f};  // マスクの左上
-constexpr float ZAKO_SPAWN_Y = 360.0f;                   // マスクの左上。x は横に等しい間隔で並べる
-static_assert(ZAKO_SPAWN_COUNT == 3, "ENEMY: のログは3体の位置を出す");
 
 // 文字の点や線の中心を position に合わせて描くときの、draw_text に渡す位置のずれ
 Vector2 glyph_center_offset(const render::TextRenderer& text, char character) {
@@ -65,19 +58,22 @@ Rectangle compute_player_movable_area(const render::TextRenderer& text) {
     return area;
 }
 
-// 埋め込んだ敵の体のテキスト。埋め込みはビルドのときに quine_pack が作るので、ないのはバグ（ADR 0006）
-EnemyText find_embedded_enemy(std::string_view id) {
-    const std::optional<EnemyText> text = find_enemy_text(id);
-    assert(text.has_value());
-    return *text;
-}
-
-// 敵の体（マスク全体の四角形）が、画面の外に完全に出たか（決定4）。4辺のどれから出ても true
+// 敵の体（マスク全体の四角形）が、画面の外に完全に出たか（決定4）。4辺のどれから出ても true。
+// false なら、体が画面と少しでも重なっている（T20 の決定6 の「入った」）
 bool is_enemy_off_screen(const Enemy& enemy) {
     const float width = static_cast<float>(enemy.text.columns) * ENEMY_CELL_WIDTH;
     const float height = static_cast<float>(enemy.text.rows) * ENEMY_CELL_HEIGHT;
     return enemy.position.x + width <= 0.0f || enemy.position.y + height <= 0.0f ||
            enemy.position.x >= static_cast<float>(SCREEN_WIDTH) || enemy.position.y >= static_cast<float>(SCREEN_HEIGHT);
+}
+
+// 消す敵か（tasks.md T20 の決定6）。画面に入ったあとで外に完全に出たか、入らないまま置ける範囲の外に出たか
+bool should_remove_off_screen(const Enemy& enemy) {
+    if (enemy.entered) {
+        return is_enemy_off_screen(enemy);
+    }
+    return enemy.position.x < SPAWN_MIN_X || enemy.position.x > SPAWN_MAX_X || enemy.position.y < SPAWN_MIN_Y ||
+           enemy.position.y > SPAWN_MAX_Y;
 }
 
 // HP が 0 になったか、文字がすべて壊れたか（決定11）。倒れた敵は、そのフレームのあとの弾の当たる相手から外し、
@@ -96,13 +92,13 @@ void draw_char_centered(const render::TextRenderer& text, char character, Vector
 }  // namespace
 
 int seconds_to_updates(float seconds, float dt) {
-    // seconds は params.json の範囲（0 より大きく 10 以下）。dt が 1/60 なら、回数は 600 を超えない
-    assert(seconds > 0.0f && seconds <= 10.0f && dt > 0.0f);
+    // seconds は params.json の範囲（0 より大きく 60 以下。tasks.md T20 の決定3）。dt が 1/60 なら、回数は 3600 を超えない
+    assert(seconds > 0.0f && seconds <= 60.0f && dt > 0.0f);
     const long updates = std::lround(seconds / dt);
     return updates < 1 ? 1 : static_cast<int>(updates);
 }
 
-void Game::init(const render::TextRenderer& text) {
+void Game::init(const render::TextRenderer& text, const WaveData& waves) {
     player_movable_area_ = compute_player_movable_area(text);
 
     // 自機の弾（tasks.md T14）。撃つ位置と消す範囲は定数（T16c）。文字の大きさは描く位置のずれにだけ使う
@@ -113,25 +109,10 @@ void Game::init(const render::TextRenderer& text) {
              static_cast<double>(alive.x + alive.width), static_cast<double>(alive.y),
              static_cast<double>(alive.y + alive.height));
 
-    // 敵（tasks.md T16a）。位置はマスクの左上（決定6）
-    zako_text_ = find_embedded_enemy(ZAKO_ID);
-    boss_text_ = find_embedded_enemy(BOSS_ID);
-    // 雑魚は、画面の幅から雑魚の幅 × 数を引いた残りを、数 ＋ 1 に等しく分けた間隔で並べる（決定3）
-    const float zako_width = static_cast<float>(zako_text_.columns) * ENEMY_CELL_WIDTH;
-    const float gap = (static_cast<float>(SCREEN_WIDTH) - zako_width * static_cast<float>(ZAKO_SPAWN_COUNT)) /
-                      static_cast<float>(ZAKO_SPAWN_COUNT + 1);
-    // 仮の配置の前提（雑魚が横に並んで画面に収まる）。マスの幅 5.5px では、雑魚のマスクが 30 列以上になると崩れる。
-    // 雑魚のマスクの上限は 24 列（ADR 0002）なので、上限の中なら収まる（T20 で配置ごと置き換える）
-    assert(gap >= 0.0f);
-    for (std::size_t index = 0; index < ZAKO_SPAWN_COUNT; ++index) {
-        zako_spawn_positions_[index] = {gap + static_cast<float>(index) * (zako_width + gap), ZAKO_SPAWN_Y};
-    }
-    const std::array<Vector2, ZAKO_SPAWN_COUNT>& zako = zako_spawn_positions_;
-    TraceLog(LOG_INFO, "ENEMY: Cell %.2f x %.2f, boss at (%.2f, %.2f), zako at (%.2f, %.2f), (%.2f, %.2f), (%.2f, %.2f)",
-             static_cast<double>(ENEMY_CELL_WIDTH), static_cast<double>(ENEMY_CELL_HEIGHT),
-             static_cast<double>(BOSS_SPAWN_POSITION.x), static_cast<double>(BOSS_SPAWN_POSITION.y),
-             static_cast<double>(zako[0].x), static_cast<double>(zako[0].y), static_cast<double>(zako[1].x),
-             static_cast<double>(zako[1].y), static_cast<double>(zako[2].x), static_cast<double>(zako[2].y));
+    // 敵（tasks.md T16a）。置くのはステージの進行（T20 の決定10）
+    TraceLog(LOG_INFO, "ENEMY: Cell %.2f x %.2f", static_cast<double>(ENEMY_CELL_WIDTH),
+             static_cast<double>(ENEMY_CELL_HEIGHT));
+    progress_.init(waves);
 
     // 敵弾（tasks.md T17）
     enemy_bullet_draw_offset_ = glyph_center_offset(text, ENEMY_BULLET_CHAR);
@@ -151,14 +132,18 @@ void Game::reset(const Params& params) {
 
     zakos_.clear();
     bosses_.clear();
-    spawn_zakos(params.enemies.zako_dummy.hp);
-    spawn_boss(params.enemies.boss_dummy.hp);
     enemy_bullets_.clear();
+    updates_since_boss_shot_ = 0;
     TraceLog(LOG_INFO, "GAME: Reset, lives %d", lives_);
+    progress_.reset();
 }
 
 bool Game::is_game_over() const {
     return game_over_;
+}
+
+bool Game::is_cleared() const {
+    return progress_.is_finished();
 }
 
 void Game::continue_play(const Params& params, float dt) {
@@ -174,21 +159,6 @@ void Game::place_player_at_start(const Params& params) {
     const Rectangle& area = player_movable_area_;
     const Vector2 start = params.player.start_position;
     player_ = Player{{std::clamp(start.x, area.x, area.x + area.width), std::clamp(start.y, area.y, area.y + area.height)}};
-}
-
-void Game::spawn_zakos(int hp) {
-    for (const Vector2 position : zako_spawn_positions_) {
-        // T16 では容量に届かないので、満杯はバグとして止める（決定14。T20 で見直す）
-        [[maybe_unused]] const bool spawned = zakos_.spawn(zako_text_, position, hp);
-        assert(spawned);
-    }
-}
-
-void Game::spawn_boss(int hp) {
-    [[maybe_unused]] const bool spawned = bosses_.spawn(boss_text_, BOSS_SPAWN_POSITION, hp);
-    assert(spawned);
-    // 置いてから間隔がたってから撃つ（tasks.md T17 の決定2）
-    updates_since_boss_shot_ = 0;
 }
 
 const char* Game::hit_name(PlayerHit hit) {
@@ -249,7 +219,9 @@ void Game::respawn_player(const Params& params, float dt) {
 }
 
 void Game::shoot_from_bosses(const Params& params, float dt) {
+    // ボスがいない間は 0 のままにし、置いてから間隔がたってから撃つ（tasks.md T17 の決定2、T20 の決定10）
     if (bosses_.count() == 0) {
+        updates_since_boss_shot_ = 0;
         return;
     }
     ++updates_since_boss_shot_;
@@ -327,19 +299,27 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     // 敵を動かす（tasks.md T16 の決定4）。雑魚の速度は毎回求めるので、ホットリロードで速さを変えるとすぐ変わる。
     // ボスは動かない
     const Vector2 zako_velocity = zako_dummy_velocity(params.enemies.zako_dummy.speed);
+    // 画面の外から出す敵は、一度画面に入るまで消さない（T20 の決定6）
     for (Enemy& zako : zakos_.enemies()) {
         zako.position.x += zako_velocity.x * dt;
         zako.position.y += zako_velocity.y * dt;
+        if (!zako.entered && !is_enemy_off_screen(zako)) {
+            zako.entered = true;
+        }
     }
-    zakos_.remove_if([](const Enemy& zako) { return is_enemy_off_screen(zako); });
+    zakos_.remove_if([](const Enemy& zako) { return should_remove_off_screen(zako); });
 
-    // 飛んでいる弾を先に動かし、撃った弾は撃った位置に描かれるようにする
-    player_bullets_.update(dt, PLAYER_BULLET_ALIVE_AREA);
+    // 飛んでいる弾を先に動かし、撃った弾は撃った位置に描かれるようにする。画面の外に出た弾は、当たり判定のあとで消す
+    // （1回で画面の外に出た弾が、画面の上の端の近くの文字をすり抜けないように。T20 の決定8）
+    player_bullets_.move(dt);
 
     // 当たり判定（決定9）。動いたあとの位置どうしで調べ、当たった弾を消す。倒れた敵は、すべての弾を調べたあとで消す
     const Vector2 zako_displacement = {zako_velocity.x * dt, zako_velocity.y * dt};
     player_bullets_.remove_if(
         [this, zako_displacement, dt](const Bullet& bullet) { return break_enemy_cell_hit_by(bullet, zako_displacement, dt); });
+    player_bullets_.remove_if([](const Bullet& bullet) {
+        return !BulletPool<PLAYER_BULLET_CAPACITY>::is_inside(bullet.position, PLAYER_BULLET_ALIVE_AREA);
+    });
     zakos_.remove_if([](const Enemy& zako) { return is_enemy_defeated(zako); });
     bosses_.remove_if([](const Enemy& boss) { return is_enemy_defeated(boss); });
 
@@ -360,13 +340,9 @@ void Game::update(const InputState& input, const Params& params, float dt) {
         return !BulletPool<ENEMY_BULLET_CAPACITY>::is_inside(bullet.position, ENEMY_BULLET_ALIVE_AREA);
     });
 
-    // いなくなったら、同じ update() の中ですぐ置き直す（決定3）。HP は置くときの params の値（決定11）
-    if (zakos_.count() == 0) {
-        spawn_zakos(params.enemies.zako_dummy.hp);
-    }
-    if (bosses_.count() == 0) {
-        spawn_boss(params.enemies.boss_dummy.hp);
-    }
+    // ステージの進行（T20 の決定3〜5）。ウェーブを出すこと、区切りとクリアで敵と敵弾を消すことは、自機の当たり判定の
+    // あとに行う（決定5）
+    progress_.update(params, dt, zakos_, bosses_, enemy_bullets_);
     // 撃つ回数は毎回求める。ホットリロードで interval が変わっても、次の判定から反映される（決定7）
     if (updates_since_shot_ >= seconds_to_updates(params.shot.interval, dt)) {
         const Vector2 position = {player_.position.x, player_.position.y + SHOT_SPAWN_OFFSET_Y};
@@ -383,7 +359,7 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     shoot_from_bosses(params, dt);
 }
 
-void Game::draw(const render::TextRenderer& text) const {
+void Game::draw(const render::TextRenderer& text, bool show_progress_text) const {
     // 後に描いたものが上に重なる。ボス → 雑魚 → 自機の弾 → 敵弾 → 自機の順（tasks.md T16 の決定8、T17 の決定9）
     for (const Enemy& boss : bosses_.enemies()) {
         draw_enemy(text, boss);
@@ -411,6 +387,11 @@ void Game::draw(const render::TextRenderer& text) const {
         draw_char_centered(text, PLAYER_CHAR, player_.position, RAYWHITE);
     }
     draw_char_centered(text, HITBOX_CHAR, player_.position, HITBOX_COLOR);
+
+    // 「STAGE n」と「ALL CLEAR」は、ゲームのいちばん上に描く（tasks.md T20 の決定4）。ポーズの画面では描かない
+    if (show_progress_text) {
+        progress_.draw(text);
+    }
 }
 
 void Game::draw_enemy(const render::TextRenderer& text, const Enemy& enemy) const {
@@ -437,19 +418,22 @@ void Game::draw_enemy(const render::TextRenderer& text, const Enemy& enemy) cons
 
 #ifdef DEBUG
 debug::ObjectCounts Game::object_counts() const {
-    return {.player_bullets = player_bullets_.count(),
-            .player_bullet_capacity = player_bullets_.capacity(),
-            .player_bullets_dropped = player_bullets_dropped_,
-            .zako = zakos_.count(),
-            .zako_capacity = zakos_.capacity(),
-            .boss = bosses_.count(),
-            .boss_capacity = bosses_.capacity(),
-            .boss_hp = bosses_.count() > 0 ? bosses_.enemies()[0].hp : 0,
-            .boss_max_hp = bosses_.count() > 0 ? bosses_.enemies()[0].max_hp : 0,
-            .enemy_bullets = enemy_bullets_.count(),
-            .enemy_bullet_capacity = enemy_bullets_.capacity(),
-            .enemy_bullets_dropped = enemy_bullets_dropped_,
-            .lives = lives_};
+    debug::ObjectCounts counts{.player_bullets = player_bullets_.count(),
+                               .player_bullet_capacity = player_bullets_.capacity(),
+                               .player_bullets_dropped = player_bullets_dropped_,
+                               .zako = zakos_.count(),
+                               .zako_capacity = zakos_.capacity(),
+                               .boss = bosses_.count(),
+                               .boss_capacity = bosses_.capacity(),
+                               .boss_hp = bosses_.count() > 0 ? bosses_.enemies()[0].hp : 0,
+                               .boss_max_hp = bosses_.count() > 0 ? bosses_.enemies()[0].max_hp : 0,
+                               .enemy_bullets = enemy_bullets_.count(),
+                               .enemy_bullet_capacity = enemy_bullets_.capacity(),
+                               .enemy_bullets_dropped = enemy_bullets_dropped_,
+                               .lives = lives_};
+    // ステージの進行（tasks.md T20 の決定11）
+    progress_.fill_counts(counts);
+    return counts;
 }
 
 debug::HitboxView Game::hitbox_view() const {

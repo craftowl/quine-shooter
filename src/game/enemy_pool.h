@@ -38,6 +38,7 @@ struct Enemy {
     int alive_cell_count = 0;                         // alive_cells の true の数
     int hp = 0;                                       // 残りの HP（T16b の着手前に決めたことの3）
     int max_hp = 0;                                   // 置いたときの HP（params の値を写す）
+    bool entered = false;  // 体が一度でも画面と重なったか（tasks.md T20 の決定6。入ったあとで外に出たら消す）
 };
 
 // 敵のプール（tasks.md T16 の決定5）。BulletPool と同じく、生きている敵を配列の前に詰めて持ち、
@@ -69,6 +70,7 @@ public:
         }
         enemy.hp = hp;
         enemy.max_hp = hp;
+        enemy.entered = false;
         ++count_;
         return true;
     }

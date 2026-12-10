@@ -6,6 +6,7 @@
 #include "raylib.h"
 #include "rlImGui.h"
 
+#include "core/fixed_step.h"
 #include "debug/allocation_counter.h"
 
 namespace stg::debug {
@@ -31,10 +32,25 @@ void draw_overlay(const char* reload_status, const char* scene, const ObjectCoun
     ImGui::Text("Alloc violations: %d", allocation_violations());
     // 今の画面（tasks.md T19 の決定8）
     ImGui::Text("Scene: %s", scene);
+    // ステージの進行（tasks.md T20 の決定11）。時間は update() の回数に FIXED_DT を掛けて秒にする
+    ImGui::Text("Stage: %zu / %zu", counts.stage, counts.stage_count);
+    if (counts.wave == 0) {
+        ImGui::TextUnformatted("Wave: -");
+    } else {
+        ImGui::Text("Wave: %zu / %zu%s", counts.wave, counts.wave_count, counts.boss_wave ? " (boss)" : "");
+    }
+    const double elapsed = static_cast<double>(counts.phase_updates) * static_cast<double>(FIXED_DT);
+    if (counts.phase_limit_updates > 0) {
+        const double limit = static_cast<double>(counts.phase_limit_updates) * static_cast<double>(FIXED_DT);
+        ImGui::Text("Phase: %s %.2f / %.2f s", counts.phase, elapsed, limit);
+    } else {
+        ImGui::Text("Phase: %s %.2f s", counts.phase, elapsed);
+    }
     // オブジェクトの数（tasks.md T14）
     ImGui::Text("Player bullets: %zu / %zu", counts.player_bullets, counts.player_bullet_capacity);
     ImGui::Text("Player bullets dropped: %zu", counts.player_bullets_dropped);
     ImGui::Text("Zako: %zu / %zu", counts.zako, counts.zako_capacity);
+    ImGui::Text("Zako dropped: %zu", counts.zakos_dropped);
     ImGui::Text("Boss: %zu / %zu", counts.boss, counts.boss_capacity);
     // ボスの HP（tasks.md T16 の決定14）。ボスがいないときは数を出さない
     if (counts.boss == 0) {

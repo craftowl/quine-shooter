@@ -14,5 +14,10 @@
   "enemies": {
     "zako_dummy": { "speed": 60, "hp": 10 },
     "boss_dummy": { "hp": 200, "shot_interval": 0.5, "bullet_speed": 180 }
+  },
+  "progress": {
+    "wave_time_limit": 15,
+    "stage_title_time": 2.0,
+    "all_clear_time": 3.0
   }
 }

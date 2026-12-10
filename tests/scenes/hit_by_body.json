@@ -1,10 +1,8 @@
 {
   "start": "game",
   "waves": "data/waves/waves.json",
-  "frames": 120,
-  "capture": [17, 18, 110],
+  "frames": 800,
+  "capture": [691, 692, 784],
   "show_hitboxes": true,
-  "input": [
-    { "from": 0, "to": 18, "hold": ["up"] }
-  ]
+  "input": []
 }

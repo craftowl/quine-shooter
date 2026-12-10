@@ -24,6 +24,16 @@ struct ObjectCounts {
     std::size_t enemy_bullet_capacity = 0;
     std::size_t enemy_bullets_dropped = 0;
     int lives = 0;
+    // ステージの進行（tasks.md T20 の決定11）。番号は 1 から。wave が 0 なら、まだウェーブを出していない（「STAGE n」の表示中）
+    std::size_t stage = 0;
+    std::size_t stage_count = 0;
+    std::size_t wave = 0;
+    std::size_t wave_count = 0;
+    bool boss_wave = false;
+    const char* phase = "";       // 段階の名前（StageTitle、Waves、AllClear、Finished）
+    int phase_updates = 0;        // 段階に入ってから（Waves ではウェーブを出してから）の update() の回数
+    int phase_limit_updates = 0;  // 次へ進む回数。制限がないときは 0
+    std::size_t zakos_dropped = 0;  // 起動してから、満杯で置けなかった雑魚の累計（決定7）
 };
 
 // rlImGui を初期化する。InitWindow の後に1回呼ぶ

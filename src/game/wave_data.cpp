@@ -1,12 +1,13 @@
 #include "game/wave_data.h"
 
+#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <initializer_list>
 #include <string_view>
 #include <utility>
 
-#include "core/window.h"
+#include "enemies/enemy_text.h"
 #include "game/enemy_pool.h"
 #include "nlohmann/json.hpp"
 
@@ -15,11 +16,11 @@ namespace {
 
 using nlohmann::json;
 
-// 置ける位置の範囲（マスクの左上。画面の上下左右に1画面分。tasks.md T20 の決定2）
-constexpr double MIN_X = -static_cast<double>(SCREEN_WIDTH);
-constexpr double MAX_X = 2.0 * static_cast<double>(SCREEN_WIDTH);
-constexpr double MIN_Y = -static_cast<double>(SCREEN_HEIGHT);
-constexpr double MAX_Y = 2.0 * static_cast<double>(SCREEN_HEIGHT);
+// 置ける位置の範囲（wave_data.h の SPAWN_*）
+constexpr double MIN_X = SPAWN_MIN_X;
+constexpr double MAX_X = SPAWN_MAX_X;
+constexpr double MIN_Y = SPAWN_MIN_Y;
+constexpr double MAX_Y = SPAWN_MAX_Y;
 
 // ウェーブ定義に書ける ID と、ゲームの中の種類（決定2）
 struct KnownEnemy {
@@ -142,6 +143,24 @@ std::optional<WaveSpawn> read_spawn(const json& item, const std::string& path, s
     const std::optional<float> y = read_coordinate(*position_it, "y", MIN_Y, MAX_Y, position_path + ".y", error);
     if (!y.has_value()) {
         return std::nullopt;
+    }
+    // ボスは動かないので、体の一部でも画面の外にあると、そこには弾が届かず、倒せないことがある。ボスのウェーブには
+    // 制限時間もないので、体全体（マスクの四角）が画面に収まらなければ失敗にする（T20b のレビューの指摘を受けて、
+    // 人が決めた）。体のテキストはビルドのときに埋め込むので、ないのはバグ（ADR 0006）
+    if (is_boss(known->kind)) {
+        const std::optional<EnemyText> text = find_enemy_text(known->id);
+        assert(text.has_value());
+        const float width = static_cast<float>(text->columns) * ENEMY_CELL_WIDTH;
+        const float height = static_cast<float>(text->rows) * ENEMY_CELL_HEIGHT;
+        if (*x < 0.0f || *y < 0.0f || *x + width > static_cast<float>(SCREEN_WIDTH) ||
+            *y + height > static_cast<float>(SCREEN_HEIGHT)) {
+            fail(error, TextFormat("Boss not on screen: %s is at (%g, %g) with size %g x %g (the whole body must be "
+                                   "within 0-%d x 0-%d)",
+                                   path.c_str(), static_cast<double>(*x), static_cast<double>(*y),
+                                   static_cast<double>(width), static_cast<double>(height), SCREEN_WIDTH,
+                                   SCREEN_HEIGHT));
+            return std::nullopt;
+        }
     }
     return WaveSpawn{known->kind, {*x, *y}};
 }

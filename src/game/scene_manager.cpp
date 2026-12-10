@@ -93,9 +93,10 @@ const char* scene_name(SceneId id) {
     return "Unknown";
 }
 
-void SceneManager::init(const render::TextRenderer& text, const Params& params, bool can_quit, SceneId first) {
+void SceneManager::init(const render::TextRenderer& text, const WaveData& waves, const Params& params, bool can_quit,
+                        SceneId first) {
     assert(first == SceneId::Title || first == SceneId::Game);
-    game_.init(text);
+    game_.init(text, waves);
     can_quit_ = can_quit;
     quit_requested_ = false;
     scene_ = first;
@@ -162,6 +163,9 @@ void SceneManager::update_game(const InputState& input, const InputState& presse
     game_.update(input, params, dt);
     if (game_.is_game_over()) {
         change_scene(SceneId::GameOver);
+    } else if (game_.is_cleared()) {
+        // ALL CLEAR の表示が終わったら、リザルトへ進む（tasks.md T20 の決定5）
+        change_scene(SceneId::Result);
     }
 }
 
@@ -201,7 +205,7 @@ void SceneManager::draw(const render::TextRenderer& text) const {
         draw_title(text);
         break;
     case SceneId::Game:
-        game_.draw(text);
+        game_.draw(text, true);
         break;
     case SceneId::Pause:
         draw_pause(text);
@@ -221,14 +225,16 @@ void SceneManager::draw_title(const render::TextRenderer& text) const {
 }
 
 void SceneManager::draw_pause(const render::TextRenderer& text) const {
-    // 止まったゲームを暗くして、その上にメニューを重ねる（決定5）
-    game_.draw(text);
+    // 止まったゲームを暗くして、その上にメニューを重ねる（決定5）。「STAGE n」と「ALL CLEAR」は、見出しの PAUSE と
+    // 同じ高さなので描かない（tasks.md T20b のレビューの指摘を受けて、人が決めた）
+    game_.draw(text, false);
     text.fill_screen(Fade(BLACK, DIM_ALPHA));
     draw_menu(text, "PAUSE", HEADING_Y, PAUSE_ITEMS.data(), static_cast<int>(PAUSE_ITEMS.size()), ITEMS_Y, selected_);
 }
 
 void SceneManager::draw_game_over(const render::TextRenderer& text) const {
-    game_.draw(text);
+    // 「STAGE n」と「ALL CLEAR」の表示の間は敵も敵弾もないので、ゲームオーバーにはならない（tasks.md T20 の決定4・5）
+    game_.draw(text, true);
     text.fill_screen(Fade(BLACK, DIM_ALPHA));
     draw_menu(text, "GAME OVER", HEADING_Y, GAME_OVER_ITEMS.data(), static_cast<int>(GAME_OVER_ITEMS.size()), ITEMS_Y,
               selected_);

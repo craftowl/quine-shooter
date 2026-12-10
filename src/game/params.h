@@ -43,10 +43,18 @@ struct EnemiesParams {
     BossDummyParams boss_dummy;
 };
 
+// ステージの進行（tasks.md T20 の決定9）。どれも秒で、中では update() の回数に丸める
+struct ProgressParams {
+    float wave_time_limit = 0.0f;   // ウェーブを出してから次のウェーブを出すまでの最長（ボスのウェーブには使わない）
+    float stage_title_time = 0.0f;  // 「STAGE n」を表示する時間
+    float all_clear_time = 0.0f;    // 「ALL CLEAR」を表示してからリザルトへ進むまで
+};
+
 struct Params {
     PlayerParams player;
     ShotParams shot;
     EnemiesParams enemies;
+    ProgressParams progress;
 };
 
 // text（params.json の中身）の型と範囲を確かめて解釈する。失敗したら、理由（英語。キーの名前を含む）を

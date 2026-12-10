@@ -3,6 +3,7 @@
 #include "core/input.h"
 #include "game/game.h"
 #include "game/params.h"
+#include "game/wave_data.h"
 #include "render/text_renderer.h"
 
 namespace stg {
@@ -18,7 +19,8 @@ class SceneManager {
 public:
     // 起動時に1回だけ呼ぶ。text は読み込み済み。can_quit はタイトルに QUIT を出すか（main.cpp がプラットフォームから決める）。
     // first は最初の画面（Title か Game。ヘッドレス版は台本で選ぶ。決定9）
-    void init(const render::TextRenderer& text, const Params& params, bool can_quit, SceneId first);
+    // waves はウェーブ定義（Game に渡す。tasks.md T20 の決定10）。プログラムが終わるまでなくならない
+    void init(const render::TextRenderer& text, const WaveData& waves, const Params& params, bool can_quit, SceneId first);
     void update(const InputState& input, const Params& params, float dt);
     // text.begin() と text.end() の間で呼ぶ
     void draw(const render::TextRenderer& text) const;

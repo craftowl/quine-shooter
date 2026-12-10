@@ -446,7 +446,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
 #else
         constexpr stg::SceneId first = stg::SceneId::Title;
 #endif
-        stg::scenes.init(stg::text_renderer, stg::params, stg::CAN_QUIT, first);
+        stg::scenes.init(stg::text_renderer, stg::waves, stg::params, stg::CAN_QUIT, first);
 #ifdef DEBUG
         if constexpr (stg::IS_HEADLESS) {
             // ヘッドレス版は、台本を回して終わる（ADR 0010）

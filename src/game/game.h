@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 
 #include "raylib.h"
@@ -11,6 +10,8 @@
 #include "game/enemy_pool.h"
 #include "game/params.h"
 #include "game/player.h"
+#include "game/stage_progress.h"
+#include "game/wave_data.h"
 #include "render/text_renderer.h"
 
 #ifdef DEBUG
@@ -20,36 +21,35 @@
 
 namespace stg {
 
-// 自機の弾のプールの容量（tasks.md T14 の決定4）
-inline constexpr std::size_t PLAYER_BULLET_CAPACITY = 256;
-// 仮の出し方で置く雑魚の数（tasks.md T16 の決定3）
-inline constexpr std::size_t ZAKO_SPAWN_COUNT = 3;
-// 敵弾のプールの容量（tasks.md T17 の決定8）。T21・T22 で見直す
-inline constexpr std::size_t ENEMY_BULLET_CAPACITY = 1024;
 
 // seconds 秒が何回の update() に当たるか（tasks.md T14 の決定7、T17 の決定13）。seconds ÷ dt を、いちばん近い
-// 整数に丸める（最小 1）。seconds は 0 より大きく 10 以下、dt は 0 より大きい
+// 整数に丸める（最小 1）。seconds は 0 より大きく 60 以下（T20 の決定3）、dt は 0 より大きい
 [[nodiscard]] int seconds_to_updates(float seconds, float dt);
 
 // ゲームの状態と、その更新と描画（tasks.md T12a）
 class Game {
 public:
-    // 起動時に1回だけ呼ぶ。文字の大きさから、自機の動ける範囲と弾を描く位置のずれを決め、敵のテキストを探し、
-    // 雑魚を置く位置を決める（tasks.md T19 の決定6）。text は読み込み済み
-    void init(const render::TextRenderer& text);
+    // 起動時に1回だけ呼ぶ。文字の大きさから、自機の動ける範囲と弾を描く位置のずれを決める（tasks.md T19 の決定6）。
+    // ステージの進行にウェーブ定義を渡す（T20 の決定10）。text は読み込み済み。waves はプログラムが終わるまでなくならない
+    void init(const render::TextRenderer& text, const WaveData& waves);
     // プレイを始めるたびに呼ぶ（タイトルで START を選んだとき）。自機を開始位置に置き、残機を最初の数にし、
-    // 弾をすべて消し、敵を置き直し、撃つ間隔を数え直す（決定6）。init のあとに呼ぶ
+    // 弾と敵をすべて消し、撃つ間隔を数え直し、ステージの進行を STAGE 1 の表示に戻す（T19 の決定6、T20 の決定4）。
+    // init のあとに呼ぶ
     void reset(const Params& params);
     // ゲームオーバーの間は呼ばない（呼んだらバグ）
     void update(const InputState& input, const Params& params, float dt);
-    // text.begin() と text.end() の間で呼ぶ（begin と end は main.cpp が呼ぶ。どちらも const ではないため）
-    void draw(const render::TextRenderer& text) const;
+    // text.begin() と text.end() の間で呼ぶ（begin と end は main.cpp が呼ぶ。どちらも const ではないため）。
+    // show_progress_text が false なら、「STAGE n」と「ALL CLEAR」を描かない（メニューの見出しと重ならないように、
+    // ポーズの画面で false にする。tasks.md T20b のレビューの指摘を受けて、人が決めた）
+    void draw(const render::TextRenderer& text, bool show_progress_text) const;
 
     // 残機 0 で当たったか（tasks.md T19 の決定6）。reset と continue_play で false に戻る
     [[nodiscard]] bool is_game_over() const;
     // CONTINUE（requirements.md §1）。残機を最初の数に戻し、敵弾をすべて消し、開始位置から復活させて無敵にする
     // （T17 の決定6 で、やられたときにすることと同じ）。ゲームオーバーの間だけ呼ぶ
     void continue_play(const Params& params, float dt);
+    // ALL CLEAR の表示が終わったか（tasks.md T20 の決定5）。SceneManager がリザルトへ進めるのに使う
+    [[nodiscard]] bool is_cleared() const;
 
 #ifdef DEBUG
     // デバッグ表示に出すオブジェクトの数（tasks.md T14 の決定11）
@@ -77,26 +77,22 @@ private:
 
     // 敵弾（tasks.md T17 の決定2・8・9）
     BulletPool<ENEMY_BULLET_CAPACITY> enemy_bullets_;
-    int updates_since_boss_shot_ = 0;  // ボスを置いてから、または前に撃ってから呼ばれた update() の回数
+    int updates_since_boss_shot_ = 0;  // ボスがいる間に、置いてから、または前に撃ってから呼ばれた update() の回数
     Vector2 enemy_bullet_draw_offset_{};
 #ifdef DEBUG
     std::size_t enemy_bullets_dropped_ = 0;  // 満杯で撃てなかった回数の累計（決定8）
 #endif
 
-    // 敵（tasks.md T16a）。仮の出し方で置く（決定3）
+    // 敵（tasks.md T16a）。置くのはステージの進行（T20 の決定10）
     EnemyPool<ZAKO_CAPACITY> zakos_;
     EnemyPool<BOSS_CAPACITY> bosses_;
-    EnemyText zako_text_{};  // 雑魚 zako_dummy の体のテキスト。start で、埋め込んだデータから探す
-    EnemyText boss_text_{};  // ボス boss_dummy の体のテキスト
-    std::array<Vector2, ZAKO_SPAWN_COUNT> zako_spawn_positions_{};  // 雑魚を置く左上。start で、雑魚の幅から決める
+    StageProgress progress_;
 
     // 自機が何に当たったか（tasks.md T17 の決定5）
     enum class PlayerHit { None, Bullet, Body };
     // ログに出す、当たったものの名前（None はバグ）
     [[nodiscard]] static const char* hit_name(PlayerHit hit);
 
-    void spawn_zakos(int hp);
-    void spawn_boss(int hp);
     // 開始位置（動ける範囲に収めたもの）に自機を置く
     void place_player_at_start(const Params& params);
     // 自機が敵弾か敵の体に当たったか（決定4・5）。敵弾を先に調べ、当たったら体は調べない。

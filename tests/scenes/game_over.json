@@ -1,15 +1,15 @@
 {
   "start": "game",
-  "waves": "data/waves/waves.json",
-  "frames": 800,
-  "capture": [338, 339, 350, 358, 365, 372, 755, 770, 775, 790],
+  "waves": "tests/scenes/waves/boss_only.json",
+  "frames": 919,
+  "capture": [457, 458, 469, 477, 484, 491, 874, 889, 894, 909],
   "show_hitboxes": true,
   "input": [
-    { "from": 345, "to": 347, "hold": ["down"] },
-    { "from": 355, "to": 355, "hold": ["up"] },
-    { "from": 365, "to": 366, "hold": ["confirm"] },
-    { "from": 765, "to": 767, "hold": ["down"] },
-    { "from": 775, "to": 775, "hold": ["confirm"] },
-    { "from": 790, "to": 790, "hold": ["confirm"] }
+    { "from": 464, "to": 466, "hold": ["down"] },
+    { "from": 474, "to": 474, "hold": ["up"] },
+    { "from": 484, "to": 485, "hold": ["confirm"] },
+    { "from": 884, "to": 886, "hold": ["down"] },
+    { "from": 894, "to": 894, "hold": ["confirm"] },
+    { "from": 909, "to": 909, "hold": ["confirm"] }
   ]
 }

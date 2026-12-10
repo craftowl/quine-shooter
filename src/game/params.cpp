@@ -25,6 +25,8 @@ constexpr double MIN_LIVES = 0.0;
 constexpr double MAX_LIVES = 99.0;
 constexpr double MAX_DURATION = 10.0;
 constexpr double MAX_HITBOX_RADIUS = 32.0;
+// ウェーブの制限時間の上限（秒。tasks.md T20 の決定9）。seconds_to_updates の上限と同じ
+constexpr double MAX_WAVE_TIME_LIMIT = 60.0;
 
 // 失敗の理由を error に入れ、TraceLog に出す（ADR 0006）
 void fail(std::string& error, std::string reason) {
@@ -173,7 +175,7 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
         fail(error, "The top level is not an object");
         return std::nullopt;
     }
-    warn_unknown_keys(root, "", {"player", "shot", "enemies"});
+    warn_unknown_keys(root, "", {"player", "shot", "enemies", "progress"});
 
     const json* player = find_object(root, "player", "player", error);
     if (player == nullptr) {
@@ -285,6 +287,31 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     params.enemies.boss_dummy.hp = *boss_dummy_hp;
     params.enemies.boss_dummy.shot_interval = *boss_dummy_shot_interval;
     params.enemies.boss_dummy.bullet_speed = *boss_dummy_bullet_speed;
+
+    // ステージの進行（tasks.md T20 の決定9）
+    const json* progress = find_object(root, "progress", "progress", error);
+    if (progress == nullptr) {
+        return std::nullopt;
+    }
+    warn_unknown_keys(*progress, "progress.", {"wave_time_limit", "stage_title_time", "all_clear_time"});
+    const std::optional<float> wave_time_limit =
+        read_positive(*progress, "wave_time_limit", MAX_WAVE_TIME_LIMIT, "progress.wave_time_limit", error);
+    if (!wave_time_limit.has_value()) {
+        return std::nullopt;
+    }
+    const std::optional<float> stage_title_time =
+        read_positive(*progress, "stage_title_time", MAX_DURATION, "progress.stage_title_time", error);
+    if (!stage_title_time.has_value()) {
+        return std::nullopt;
+    }
+    const std::optional<float> all_clear_time =
+        read_positive(*progress, "all_clear_time", MAX_DURATION, "progress.all_clear_time", error);
+    if (!all_clear_time.has_value()) {
+        return std::nullopt;
+    }
+    params.progress.wave_time_limit = *wave_time_limit;
+    params.progress.stage_title_time = *stage_title_time;
+    params.progress.all_clear_time = *all_clear_time;
     return params;
 }
 

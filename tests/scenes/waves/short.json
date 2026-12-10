@@ -14,7 +14,10 @@
     {
       "waves": [
         { "enemies": [
-          { "id": "zako_dummy", "position": { "x": 196, "y": -100 } }
+          { "id": "zako_dummy", "position": { "x": 338, "y": -600 } }
+        ] },
+        { "enemies": [
+          { "id": "zako_dummy", "position": { "x": 54, "y": -600 } }
         ] }
       ]
     },

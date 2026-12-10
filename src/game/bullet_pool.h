@@ -8,6 +8,11 @@
 
 namespace stg {
 
+// 弾のプールの容量（tasks.md T14 の決定4、T17 の決定8）。StageProgress からも使うので、ここに置く（tasks.md T20 の決定10）。
+// 敵弾は T21・T22 で見直す
+inline constexpr std::size_t PLAYER_BULLET_CAPACITY = 256;
+inline constexpr std::size_t ENEMY_BULLET_CAPACITY = 1024;
+
 // 弾1つ（tasks.md T14 の決定3）。見た目（文字と色）は持たず、描く側が決める
 struct Bullet {
     Vector2 position{};  // 弾の文字の中心（480×640 の座標）
@@ -30,24 +35,8 @@ public:
         return true;
     }
 
-    // dt 秒ぶん動かし、中心が alive_area の外に出た弾を消す。中心がちょうど辺の上にある弾は消さない
-    void update(float dt, const Rectangle& alive_area) {
-        std::size_t index = 0;
-        while (index < count_) {
-            Bullet& bullet = bullets_[index];
-            bullet.position.x += bullet.velocity.x * dt;
-            bullet.position.y += bullet.velocity.y * dt;
-            if (is_inside(bullet.position, alive_area)) {
-                ++index;
-                continue;
-            }
-            // 末尾の弾をここへ移す。移してきた弾はまだ動かしていないので、index を進めずに、次の回で動かして確かめる
-            --count_;
-            bullets_[index] = bullets_[count_];
-        }
-    }
-
-    // dt 秒ぶん動かす。消さない（画面の外に出た弾は、使う側が当たり判定のあとで remove_if で消す。tasks.md T17 の決定14）
+    // dt 秒ぶん動かす。消さない（画面の外に出た弾は、使う側が当たり判定のあとで remove_if で消す。tasks.md T17 の決定14、
+    // T20 の決定8。判定の前に消すと、1回で外に出た弾が、画面の端の近くの相手をすり抜ける）
     void move(float dt) {
         for (std::size_t index = 0; index < count_; ++index) {
             Bullet& bullet = bullets_[index];
@@ -82,8 +71,8 @@ public:
 
     [[nodiscard]] static constexpr std::size_t capacity() { return Capacity; }
 
-    // 弾の中心が area の中（辺の上を含む）にあるか。update が消す範囲の決まり。敵弾を当たり判定のあとで消すときにも使う
-    // （tasks.md T17 の決定14）
+    // 弾の中心が area の中（辺の上を含む）にあるか。当たり判定のあとで、外に出た弾を消すときに使う
+    // （tasks.md T17 の決定14、T20 の決定8）
     [[nodiscard]] static bool is_inside(Vector2 position, const Rectangle& area) {
         return position.x >= area.x && position.x <= area.x + area.width && position.y >= area.y &&
                position.y <= area.y + area.height;

@@ -7,11 +7,19 @@
 #include "raylib.h"
 
 #include "core/load_errors.h"
+#include "core/window.h"
 
 namespace stg {
 
 // ウェーブ定義のファイル（実行ファイルの場所から。ADR 0006。tasks.md T20 の決定2）
 inline constexpr const char* WAVES_FILE = "data/waves/waves.json";
+
+// 敵を置ける位置の範囲（マスクの左上。画面の上下左右に1画面分。端を含む。tasks.md T20 の決定2）。
+// 画面に入らないまま、この外に出た敵は消す（決定6）
+inline constexpr float SPAWN_MIN_X = -static_cast<float>(SCREEN_WIDTH);
+inline constexpr float SPAWN_MAX_X = 2.0f * static_cast<float>(SCREEN_WIDTH);
+inline constexpr float SPAWN_MIN_Y = -static_cast<float>(SCREEN_HEIGHT);
+inline constexpr float SPAWN_MAX_Y = 2.0f * static_cast<float>(SCREEN_HEIGHT);
 
 // ゲームが動きを知っている敵（tasks.md T20 の決定2）。ウェーブ定義の ID から、読み込みのときに変える
 enum class EnemyKind { ZakoDummy, BossDummy };
