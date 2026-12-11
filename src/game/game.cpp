@@ -113,6 +113,8 @@ void Game::init(const render::TextRenderer& text, const WaveData& waves) {
 
     // 敵弾（tasks.md T17）
     enemy_bullet_draw_offset_ = glyph_center_offset(text, ENEMY_BULLET_CHAR);
+    // アイテム（tasks.md T18 の決定11）
+    items_.init(text);
 }
 
 void Game::reset(const Params& params) {
@@ -131,6 +133,9 @@ void Game::reset(const Params& params) {
     bosses_.clear();
     enemy_bullets_.clear();
     updates_since_boss_shot_ = 0;
+    // アイテムは START のときだけ消す（tasks.md T18 の決定7）
+    items_.clear();
+    item_pickup_radius_ = params.item.pickup_radius;
     TraceLog(LOG_INFO, "GAME: Reset, lives %d", lives_);
     progress_.reset();
 }
@@ -197,6 +202,8 @@ Game::PlayerHit Game::find_player_hit(Vector2 player_displacement, float dt) con
 void Game::defeat_player(PlayerHit hit, const Params& params, float dt) {
     assert(hit != PlayerHit::None);
     const char* name = hit_name(hit);
+    // ゲームオーバーになるときも、ショットの段階を1つ下げる（tasks.md T18 の決定5）
+    shot_.lower_stage();
     if (lives_ == 0) {
         // ゲームオーバー（T19 の決定6）。当たった瞬間のまま止め、残機を戻すことと復活は continue_play で行う
         game_over_ = true;
@@ -283,6 +290,20 @@ bool Game::break_enemy_cell_hit_by(const Bullet& bullet, Vector2 zako_displaceme
     nearest->alive_cells[nearest_hit.cell] = false;
     --nearest->alive_cell_count;
     --nearest->hp;
+    // 壊したのが '$' なら、そのマスの中心にアイテムを出す。倒した一撃でも出す（tasks.md T18 の決定6）
+    if (nearest->text.mask[nearest_hit.cell] == '$') {
+        const std::size_t columns = static_cast<std::size_t>(nearest->text.columns);
+        const Vector2 center = {
+            nearest->position.x + (static_cast<float>(nearest_hit.cell % columns) + 0.5f) * ENEMY_CELL_WIDTH,
+            nearest->position.y + (static_cast<float>(nearest_hit.cell / columns) + 0.5f) * ENEMY_CELL_HEIGHT};
+        // 満杯なら出さない（決定10）。出せなかった数を数えるのは、デバッグ機能のあるビルドだけ
+        [[maybe_unused]] const bool spawned = items_.spawn(center);
+#ifdef DEBUG
+        if (!spawned) {
+            ++items_dropped_;
+        }
+#endif
+    }
     return true;
 }
 
@@ -307,6 +328,11 @@ void Game::update(const InputState& input, const Params& params, float dt) {
         }
     }
     zakos_.remove_if([](const Enemy& zako) { return should_remove_off_screen(zako); });
+
+    // アイテムを動かし、画面の下から出たものを消す。このあとの当たり判定で出たアイテムは、この回は動かさない
+    // （tasks.md T18 の決定6・8）。落ちる速さは毎回 params から読むので、ホットリロードですぐ変わる（決定7）
+    items_.update(params.item.fall_speed, dt);
+    item_pickup_radius_ = params.item.pickup_radius;
 
     // 飛んでいる弾を先に動かし、撃った弾は撃った位置に描かれるようにする。画面の外に出た弾は、当たり判定のあとで消す
     // （1回で画面の外に出た弾が、画面の上の端の近くの文字をすり抜けないように。T20 の決定8）
@@ -342,19 +368,27 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     // ステージの進行（T20 の決定3〜5）。ウェーブを出すこと、区切りとクリアで敵と敵弾を消すことは、自機の当たり判定の
     // あとに行う（決定5）
     progress_.update(params, dt, zakos_, bosses_, enemy_bullets_);
+    // アイテムを取る（tasks.md T18 の決定5・8）。撃つより前に取るので、取ったこの回に撃つ弾から新しい段階の並びになる。
+    // やられて開始位置に戻ったときは、戻った位置で取る。無敵の間も取れる。上限なら段階は変えない（点は T23）
+    const int taken = items_.take_within(player_.position, params.item.pickup_radius);
+    for (int i = 0; i < taken; ++i) {
+        [[maybe_unused]] const bool raised = shot_.raise_stage(params.shot);
+    }
     // 自機が今の段階の並びで撃つ（tasks.md T18 の決定4）
     shot_.update(params.shot, player_.position, dt, player_bullets_);
     shoot_from_bosses(params, dt);
 }
 
 void Game::draw(const render::TextRenderer& text, bool show_progress_text) const {
-    // 後に描いたものが上に重なる。ボス → 雑魚 → 自機の弾 → 敵弾 → 自機の順（tasks.md T16 の決定8、T17 の決定9）
+    // 後に描いたものが上に重なる。ボス → 雑魚 → アイテム → 自機の弾 → 敵弾 → 自機の順（tasks.md T16 の決定8、T17 の決定9、
+    // T18 の決定11）
     for (const Enemy& boss : bosses_.enemies()) {
         draw_enemy(text, boss);
     }
     for (const Enemy& zako : zakos_.enemies()) {
         draw_enemy(text, zako);
     }
+    items_.draw(text);
 
     const char bullet_chars[] = {PLAYER_BULLET_CHAR, '\0'};
     for (const Bullet& bullet : player_bullets_.bullets()) {
@@ -420,6 +454,9 @@ debug::ObjectCounts Game::object_counts(const Params& params) const {
                                .enemy_bullets = enemy_bullets_.count(),
                                .enemy_bullet_capacity = enemy_bullets_.capacity(),
                                .enemy_bullets_dropped = enemy_bullets_dropped_,
+                               .items = items_.count(),
+                               .item_capacity = items_.capacity(),
+                               .items_dropped = items_dropped_,
                                .lives = lives_};
     // ステージの進行（tasks.md T20 の決定11）
     progress_.fill_counts(counts);
@@ -432,7 +469,9 @@ debug::HitboxView Game::hitbox_view() const {
             .player_bullets = player_bullets_.bullets(),
             .enemy_bullets = enemy_bullets_.bullets(),
             .player_position = player_.position,
-            .player_hitbox_radius = player_hitbox_radius_};
+            .player_hitbox_radius = player_hitbox_radius_,
+            .items = items_.items(),
+            .item_pickup_radius = item_pickup_radius_};
 }
 
 void Game::set_shot_stage_for_debug(int stage) {

@@ -1,0 +1,12 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/items_max.json",
+  "frames": 266,
+  "capture": [0, 119, 120, 263, 264, 265],
+  "show_hitboxes": true,
+  "shot_stage": 5,
+  "input": [
+    { "from": 0, "to": 27, "hold": ["left"] },
+    { "from": 130, "to": 149, "hold": ["right"] }
+  ]
+}

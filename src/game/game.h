@@ -8,6 +8,7 @@
 #include "enemies/enemy_text.h"
 #include "game/bullet_pool.h"
 #include "game/enemy_pool.h"
+#include "game/item_pool.h"
 #include "game/params.h"
 #include "game/player.h"
 #include "game/player_shot.h"
@@ -34,7 +35,7 @@ public:
     // ステージの進行にウェーブ定義を渡す（T20 の決定10）。text は読み込み済み。waves はプログラムが終わるまでなくならない
     void init(const render::TextRenderer& text, const WaveData& waves);
     // プレイを始めるたびに呼ぶ（タイトルで START を選んだとき）。自機を開始位置に置き、残機を最初の数にし、
-    // 弾と敵をすべて消し、撃つ間隔を数え直してショットの段階を 1 に戻し、ステージの進行を STAGE 1 の表示に戻す
+    // 弾と敵とアイテムをすべて消し、撃つ間隔を数え直してショットの段階を 1 に戻し、ステージの進行を STAGE 1 の表示に戻す
     // （T19 の決定6、T20 の決定4、T18 の決定5）。
     // init のあとに呼ぶ
     void reset(const Params& params);
@@ -84,6 +85,13 @@ private:
     std::size_t enemy_bullets_dropped_ = 0;  // 満杯で撃てなかった回数の累計（決定8）
 #endif
 
+    // パワーアップアイテム P（tasks.md T18 の決定6〜8・10）
+    ItemPool items_;
+    float item_pickup_radius_ = 0.0f;  // 最後の update() で使った取れる範囲の半径（当たり判定の表示に渡す）
+#ifdef DEBUG
+    std::size_t items_dropped_ = 0;  // 満杯で出せなかった数の累計（決定10）
+#endif
+
     // 敵（tasks.md T16a）。置くのはステージの進行（T20 の決定10）
     EnemyPool<ZAKO_CAPACITY> zakos_;
     EnemyPool<BOSS_CAPACITY> bosses_;
@@ -99,8 +107,8 @@ private:
     // 自機が敵弾か敵の体に当たったか（決定4・5）。敵弾を先に調べ、当たったら体は調べない。
     // player_displacement は、このフレームに自機が動いた分（敵弾の通り道の始点に足す）
     [[nodiscard]] PlayerHit find_player_hit(Vector2 player_displacement, float dt) const;
-    // やられたとき（決定6）。残機が 0 ならゲームオーバーにする（T19 の決定6。復活は continue_play で）。
-    // そうでなければ、残機を1減らし、敵弾をすべて消し、開始位置から復活させて無敵にする
+    // やられたとき（決定6）。ショットの段階を1つ下げる（T18 の決定5）。残機が 0 ならゲームオーバーにする（T19 の決定6。
+    // 復活は continue_play で）。そうでなければ、残機を1減らし、敵弾をすべて消し、開始位置から復活させて無敵にする
     void defeat_player(PlayerHit hit, const Params& params, float dt);
     // 敵弾をすべて消し、開始位置から復活させて無敵にする（T17 の決定6）
     void respawn_player(const Params& params, float dt);
@@ -108,7 +116,8 @@ private:
     void shoot_from_bosses(const Params& params, float dt);
     // bullet の通り道がいちばん手前で通る生きている文字を探し、あれば壊して HP を1減らす（判定と壊すことを1つの関数で
     // 行う。tasks.md T16 の決定9・10・11）。当たったら true（弾を消す）。zako_displacement は、このフレームに雑魚が
-    // 動いた分（通り道の始点に足して、雑魚から見た弾の動きで調べる）
+    // 動いた分（通り道の始点に足して、雑魚から見た弾の動きで調べる）。壊したのが '$' なら、そのマスの中心にアイテムを出す
+    // （T18 の決定6）
     [[nodiscard]] bool break_enemy_cell_hit_by(const Bullet& bullet, Vector2 zako_displacement, float dt);
     void draw_enemy(const render::TextRenderer& text, const Enemy& enemy) const;
 };

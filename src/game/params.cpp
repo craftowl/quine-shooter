@@ -30,6 +30,10 @@ constexpr double MAX_WAVE_TIME_LIMIT = 60.0;
 // ショットの弾の横のずれ（px）と角度（度）の範囲（tasks.md T18 の決定2）
 constexpr double MAX_SHOT_OFFSET_X = 32.0;
 constexpr double MAX_SHOT_ANGLE = 60.0;
+// アイテムの落ちる速さ（px/秒）と取れる範囲の半径（px）の上限（tasks.md T18 の決定7・8）。落ちる速さは、1回の update() で
+// 最大 10px にして、取れる範囲の円を飛び越えないようにする
+constexpr double MAX_ITEM_FALL_SPEED = 600.0;
+constexpr double MAX_ITEM_PICKUP_RADIUS = 64.0;
 
 // 失敗の理由を error に入れ、TraceLog に出す（ADR 0006）
 void fail(std::string& error, std::string reason) {
@@ -246,7 +250,7 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
         fail(error, "The top level is not an object");
         return std::nullopt;
     }
-    warn_unknown_keys(root, "", {"player", "shot", "enemies", "progress"});
+    warn_unknown_keys(root, "", {"player", "shot", "enemies", "progress", "item"});
 
     const json* player = find_object(root, "player", "player", error);
     if (player == nullptr) {
@@ -387,6 +391,25 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     params.progress.wave_time_limit = *wave_time_limit;
     params.progress.stage_title_time = *stage_title_time;
     params.progress.all_clear_time = *all_clear_time;
+
+    // パワーアップアイテム P（tasks.md T18 の決定7・8）
+    const json* item = find_object(root, "item", "item", error);
+    if (item == nullptr) {
+        return std::nullopt;
+    }
+    warn_unknown_keys(*item, "item.", {"fall_speed", "pickup_radius"});
+    const std::optional<float> fall_speed =
+        read_positive(*item, "fall_speed", MAX_ITEM_FALL_SPEED, "item.fall_speed", error);
+    if (!fall_speed.has_value()) {
+        return std::nullopt;
+    }
+    const std::optional<float> pickup_radius =
+        read_positive(*item, "pickup_radius", MAX_ITEM_PICKUP_RADIUS, "item.pickup_radius", error);
+    if (!pickup_radius.has_value()) {
+        return std::nullopt;
+    }
+    params.item.fall_speed = *fall_speed;
+    params.item.pickup_radius = *pickup_radius;
     return params;
 }
 

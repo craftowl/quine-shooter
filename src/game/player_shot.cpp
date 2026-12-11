@@ -47,6 +47,26 @@ void PlayerShot::update(const ShotParams& params, Vector2 player_position, float
     ++updates_since_shot_;
 }
 
+bool PlayerShot::raise_stage(const ShotParams& params) {
+    // ログでは 1 から数える（tasks.md T18 の決定5）
+    if (static_cast<std::size_t>(stage_) + 1 >= params.stage_count) {
+        TraceLog(LOG_INFO, "SHOT: Stage %d, already max (item)", stage_ + 1);
+        return false;
+    }
+    ++stage_;
+    TraceLog(LOG_INFO, "SHOT: Stage %d -> %d (item)", stage_, stage_ + 1);
+    return true;
+}
+
+void PlayerShot::lower_stage() {
+    if (stage_ == 0) {
+        TraceLog(LOG_INFO, "SHOT: Stage 1, already min (defeated)");
+        return;
+    }
+    --stage_;
+    TraceLog(LOG_INFO, "SHOT: Stage %d -> %d (defeated)", stage_ + 2, stage_ + 1);
+}
+
 int PlayerShot::stage() const {
     return stage_;
 }

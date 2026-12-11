@@ -1,0 +1,16 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/items.json",
+  "frames": 1402,
+  "capture": [172, 173, 174, 200, 450, 451, 1004, 1005, 1014, 1015, 1020, 1053, 1054, 1226, 1227, 1399, 1400, 1401],
+  "show_hitboxes": true,
+  "shot_stage": 1,
+  "input": [
+    { "from": 129, "to": 130, "hold": ["left"] },
+    { "from": 176, "to": 183, "hold": ["right"] },
+    { "from": 410, "to": 415, "hold": ["left"] },
+    { "from": 1055, "to": 1075, "hold": ["left"] },
+    { "from": 1155, "to": 1194, "hold": ["right"] },
+    { "from": 1235, "to": 1251, "hold": ["right"] }
+  ]
+}

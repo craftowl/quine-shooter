@@ -26,6 +26,10 @@ struct ObjectCounts {
     std::size_t enemy_bullets = 0;
     std::size_t enemy_bullet_capacity = 0;
     std::size_t enemy_bullets_dropped = 0;
+    // アイテムの数と容量、満杯で出せなかった数の累計（tasks.md T18 の決定12）
+    std::size_t items = 0;
+    std::size_t item_capacity = 0;
+    std::size_t items_dropped = 0;
     int lives = 0;
     // ステージの進行（tasks.md T20 の決定11）。番号は 1 から。wave が 0 なら、まだウェーブを出していない（「STAGE n」の表示中）
     std::size_t stage = 0;

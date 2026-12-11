@@ -102,6 +102,7 @@ add_executable(2DShooting
     src/debug/params_reloader.cpp
     src/game/collision.cpp
     src/game/game.cpp
+    src/game/item_pool.cpp
     src/game/params.cpp
     src/game/player.cpp
     src/game/player_shot.cpp

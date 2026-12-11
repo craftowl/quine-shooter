@@ -62,6 +62,9 @@ void draw_overlay(const char* reload_status, const char* scene, const ObjectCoun
     // 敵弾と残機（tasks.md T17 の決定11）
     ImGui::Text("Enemy bullets: %zu / %zu", counts.enemy_bullets, counts.enemy_bullet_capacity);
     ImGui::Text("Enemy bullets dropped: %zu", counts.enemy_bullets_dropped);
+    // アイテム（tasks.md T18 の決定12）
+    ImGui::Text("Items: %zu / %zu", counts.items, counts.item_capacity);
+    ImGui::Text("Items dropped: %zu", counts.items_dropped);
     ImGui::Text("Lives: %d", counts.lives);
     // 当たり判定の表示（決定12）。初めは切っておく
     ImGui::Checkbox("Show hitboxes", &show_hitboxes);

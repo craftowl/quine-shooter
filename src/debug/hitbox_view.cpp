@@ -14,6 +14,7 @@ constexpr Color WEAK_POINT_CELL_COLOR = YELLOW;
 constexpr Color PLAYER_HITBOX_COLOR = SKYBLUE;
 constexpr Color PLAYER_BULLET_POINT_COLOR = MAGENTA;
 constexpr Color ENEMY_BULLET_POINT_COLOR = ORANGE;
+constexpr Color ITEM_PICKUP_COLOR = LIME;  // 自機の当たり判定の円とゲームの P が空色なので、違う色にする（tasks.md T18 の決定12）
 constexpr float CELL_LINE_THICKNESS = 1.0f;
 constexpr float BULLET_POINT_RADIUS = 1.0f;
 // 自機の当たり判定の輪の太さと分割数。太さはマスの枠と同じく 480×640 の座標で 1px にし、拡大率に合わせて太くする。
@@ -54,6 +55,10 @@ void draw_hitboxes(const HitboxView& view) {
     }
     for (const Bullet& bullet : view.enemy_bullets) {
         DrawCircleV(bullet.position, BULLET_POINT_RADIUS, ENEMY_BULLET_POINT_COLOR);
+    }
+    // アイテムの取れる範囲（縁を含む）の円の輪郭
+    for (const Item& item : view.items) {
+        DrawCircleLinesV(item.position, view.item_pickup_radius, ITEM_PICKUP_COLOR);
     }
     // 自機の当たり判定は輪だけを描き、中の赤い '.'（ゲームの当たり判定の点）を隠さない。半径が太さ以下なら塗りつぶす。
     // 輪は拡大率に合わせて太くなるが、拡大率 1 に近いと画素が抜けて切れるので、閉じた輪郭（実際の画面で 1 ピクセル）も重ねる

@@ -2,8 +2,10 @@
   "start": "game",
   "waves": "data/waves/waves.json",
   "frames": 800,
-  "capture": [691, 692, 784],
+  "capture": [706, 707, 799],
   "show_hitboxes": true,
   "shot_stage": 1,
-  "input": []
+  "input": [
+    { "from": 0, "to": 2, "hold": ["right"] }
+  ]
 }

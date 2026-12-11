@@ -70,11 +70,18 @@ struct ProgressParams {
     float all_clear_time = 0.0f;    // 「ALL CLEAR」を表示してからリザルトへ進むまで
 };
 
+// パワーアップアイテム P（tasks.md T18 の決定7・8）
+struct ItemParams {
+    float fall_speed = 0.0f;     // px/秒（真下へ落ちる速さ）
+    float pickup_radius = 0.0f;  // px（アイテムの中心のまわりの、取れる範囲の円の半径）
+};
+
 struct Params {
     PlayerParams player;
     ShotParams shot;
     EnemiesParams enemies;
     ProgressParams progress;
+    ItemParams item;
 };
 
 // text（params.json の中身）の型と範囲を確かめて解釈する。失敗したら、理由（英語。キーの名前を含む）を

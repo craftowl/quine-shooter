@@ -1,0 +1,15 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/boss_only.json",
+  "frames": 200,
+  "capture": [140, 141, 144, 145, 155, 165, 166, 199],
+  "show_hitboxes": true,
+  "shot_stage": 3,
+  "input": [
+    { "from": 0, "to": 8, "hold": ["left"] },
+    { "from": 145, "to": 145, "hold": ["pause"] },
+    { "from": 150, "to": 150, "hold": ["down"] },
+    { "from": 155, "to": 155, "hold": ["confirm"] },
+    { "from": 165, "to": 165, "hold": ["confirm"] }
+  ]
+}

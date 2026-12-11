@@ -33,5 +33,9 @@
     "wave_time_limit": 15,
     "stage_title_time": 2.0,
     "all_clear_time": 3.0
+  },
+  "item": {
+    "fall_speed": 100,
+    "pickup_radius": 16
   }
 }
