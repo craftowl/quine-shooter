@@ -4,6 +4,7 @@
   "frames": 919,
   "capture": [457, 458, 469, 477, 484, 491, 874, 889, 894, 909],
   "show_hitboxes": true,
+  "shot_stage": 1,
   "input": [
     { "from": 464, "to": 466, "hold": ["down"] },
     { "from": 474, "to": 474, "hold": ["up"] },

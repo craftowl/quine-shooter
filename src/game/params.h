@@ -2,6 +2,8 @@
 
 #include "raylib.h"
 
+#include <array>
+#include <cstddef>
 #include <optional>
 #include <string>
 
@@ -19,9 +21,27 @@ struct PlayerParams {
     float hitbox_radius = 0.0f;    // px（当たり判定の円の半径）
 };
 
+// ショットの段階の数と、1つの段階で一度に撃つ弾の数の上限（tasks.md T18 の決定2・4）
+constexpr std::size_t MAX_SHOT_STAGES = 8;
+constexpr std::size_t MAX_SHOT_BULLETS = 16;
+
+// 段階の中の1発（tasks.md T18 の決定2）
+struct ShotBullet {
+    float offset_x = 0.0f;  // px（自機の中心からの横のずれ。右が正）
+    float angle = 0.0f;     // 度（真上が 0、右が正）
+};
+
+// ショットの1つの段階（tasks.md T18 の決定4）。Params は値でコピーされるので、確保の起きない固定長の配列で持つ
+struct ShotStage {
+    std::array<ShotBullet, MAX_SHOT_BULLETS> bullets{};
+    std::size_t bullet_count = 0;  // 1 以上 MAX_SHOT_BULLETS 以下
+};
+
 struct ShotParams {
     float interval = 0.0f;      // 秒（撃ってから次に撃つまで。tasks.md T14 の決定7）
-    float bullet_speed = 0.0f;  // px/秒（上向き）
+    float bullet_speed = 0.0f;  // px/秒（どの弾も同じ速さで、向きだけを angle で変える。tasks.md T18 の決定2）
+    std::array<ShotStage, MAX_SHOT_STAGES> stages{};
+    std::size_t stage_count = 0;  // 1 以上 MAX_SHOT_STAGES 以下
 };
 
 // 仮の雑魚 zako_dummy（tasks.md T16 の決定4）。T21 で置き換えるか消す

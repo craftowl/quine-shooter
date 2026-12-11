@@ -27,6 +27,9 @@ constexpr double MAX_DURATION = 10.0;
 constexpr double MAX_HITBOX_RADIUS = 32.0;
 // ウェーブの制限時間の上限（秒。tasks.md T20 の決定9）。seconds_to_updates の上限と同じ
 constexpr double MAX_WAVE_TIME_LIMIT = 60.0;
+// ショットの弾の横のずれ（px）と角度（度）の範囲（tasks.md T18 の決定2）
+constexpr double MAX_SHOT_OFFSET_X = 32.0;
+constexpr double MAX_SHOT_ANGLE = 60.0;
 
 // 失敗の理由を error に入れ、TraceLog に出す（ADR 0006）
 void fail(std::string& error, std::string reason) {
@@ -162,6 +165,74 @@ std::optional<Vector2> read_position(const json& player, const char* name, const
     return Vector2{static_cast<float>(*x), static_cast<float>(*y)};
 }
 
+// shot.stages を読む（tasks.md T18 の決定2）。段階は 1〜MAX_SHOT_STAGES 個、各段階の bullets は 1〜MAX_SHOT_BULLETS 個
+bool read_shot_stages(const json& shot, ShotParams& out, std::string& error) {
+    const auto stages = shot.find("stages");
+    if (stages == shot.end()) {
+        fail(error, "Missing key: shot.stages");
+        return false;
+    }
+    if (!stages->is_array()) {
+        fail(error, "Not an array: shot.stages");
+        return false;
+    }
+    if (stages->empty() || stages->size() > MAX_SHOT_STAGES) {
+        fail(error, TextFormat("Out of range: shot.stages has %zu stages (must be >= 1 and <= %zu)", stages->size(),
+                               MAX_SHOT_STAGES));
+        return false;
+    }
+    for (std::size_t s = 0; s < stages->size(); ++s) {
+        const std::string stage_path = "shot.stages[" + std::to_string(s) + "]";
+        const json& stage = (*stages)[s];
+        if (!stage.is_object()) {
+            fail(error, "Not an object: " + stage_path);
+            return false;
+        }
+        warn_unknown_keys(stage, (stage_path + ".").c_str(), {"bullets"});
+        const std::string bullets_path = stage_path + ".bullets";
+        const auto bullets = stage.find("bullets");
+        if (bullets == stage.end()) {
+            fail(error, "Missing key: " + bullets_path);
+            return false;
+        }
+        if (!bullets->is_array()) {
+            fail(error, "Not an array: " + bullets_path);
+            return false;
+        }
+        if (bullets->empty() || bullets->size() > MAX_SHOT_BULLETS) {
+            fail(error, TextFormat("Out of range: %s has %zu bullets (must be >= 1 and <= %zu)", bullets_path.c_str(),
+                                   bullets->size(), MAX_SHOT_BULLETS));
+            return false;
+        }
+        ShotStage& stage_out = out.stages[s];
+        for (std::size_t b = 0; b < bullets->size(); ++b) {
+            const std::string bullet_path = bullets_path + "[" + std::to_string(b) + "]";
+            const json& bullet = (*bullets)[b];
+            if (!bullet.is_object()) {
+                fail(error, "Not an object: " + bullet_path);
+                return false;
+            }
+            warn_unknown_keys(bullet, (bullet_path + ".").c_str(), {"offset_x", "angle"});
+            const std::string offset_path = bullet_path + ".offset_x";
+            const std::optional<double> offset_x = find_number(bullet, "offset_x", offset_path.c_str(), error);
+            if (!offset_x.has_value() ||
+                !check_range(*offset_x, -MAX_SHOT_OFFSET_X, true, MAX_SHOT_OFFSET_X, offset_path.c_str(), error)) {
+                return false;
+            }
+            const std::string angle_path = bullet_path + ".angle";
+            const std::optional<double> angle = find_number(bullet, "angle", angle_path.c_str(), error);
+            if (!angle.has_value() ||
+                !check_range(*angle, -MAX_SHOT_ANGLE, true, MAX_SHOT_ANGLE, angle_path.c_str(), error)) {
+                return false;
+            }
+            stage_out.bullets[b] = ShotBullet{static_cast<float>(*offset_x), static_cast<float>(*angle)};
+        }
+        stage_out.bullet_count = bullets->size();
+    }
+    out.stage_count = stages->size();
+    return true;
+}
+
 }  // namespace
 
 std::optional<Params> parse_params(const char* text, std::string& error) {
@@ -225,7 +296,7 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     if (shot == nullptr) {
         return std::nullopt;
     }
-    warn_unknown_keys(*shot, "shot.", {"interval", "bullet_speed"});
+    warn_unknown_keys(*shot, "shot.", {"interval", "bullet_speed", "stages"});
     const std::optional<double> interval = find_number(*shot, "interval", "shot.interval", error);
     if (!interval.has_value() || !check_range(*interval, 0.0, false, MAX_SHOT_INTERVAL, "shot.interval", error)) {
         return std::nullopt;
@@ -240,6 +311,10 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     }
     params.shot.interval = *interval_float;
     params.shot.bullet_speed = *bullet_speed;
+    // 段階ごとの弾の並び（tasks.md T18 の決定2）
+    if (!read_shot_stages(*shot, params.shot, error)) {
+        return std::nullopt;
+    }
 
     // 敵ごとの値（tasks.md T16 の決定4・11）
     const json* enemies = find_object(root, "enemies", "enemies", error);

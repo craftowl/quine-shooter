@@ -10,6 +10,7 @@
 #include "game/enemy_pool.h"
 #include "game/params.h"
 #include "game/player.h"
+#include "game/player_shot.h"
 #include "game/stage_progress.h"
 #include "game/wave_data.h"
 #include "render/text_renderer.h"
@@ -33,7 +34,8 @@ public:
     // ステージの進行にウェーブ定義を渡す（T20 の決定10）。text は読み込み済み。waves はプログラムが終わるまでなくならない
     void init(const render::TextRenderer& text, const WaveData& waves);
     // プレイを始めるたびに呼ぶ（タイトルで START を選んだとき）。自機を開始位置に置き、残機を最初の数にし、
-    // 弾と敵をすべて消し、撃つ間隔を数え直し、ステージの進行を STAGE 1 の表示に戻す（T19 の決定6、T20 の決定4）。
+    // 弾と敵をすべて消し、撃つ間隔を数え直してショットの段階を 1 に戻し、ステージの進行を STAGE 1 の表示に戻す
+    // （T19 の決定6、T20 の決定4、T18 の決定5）。
     // init のあとに呼ぶ
     void reset(const Params& params);
     // ゲームオーバーの間は呼ばない（呼んだらバグ）
@@ -52,10 +54,12 @@ public:
     [[nodiscard]] bool is_cleared() const;
 
 #ifdef DEBUG
-    // デバッグ表示に出すオブジェクトの数（tasks.md T14 の決定11）
-    [[nodiscard]] debug::ObjectCounts object_counts() const;
+    // デバッグ表示に出すオブジェクトの数（tasks.md T14 の決定11）。params はショットの段階の数に使う（T18 の決定12）
+    [[nodiscard]] debug::ObjectCounts object_counts(const Params& params) const;
     // 当たり判定の表示に渡すもの（tasks.md T16 の決定12）。プールの中を指すので、同じフレームの描画の中だけで使う
     [[nodiscard]] debug::HitboxView hitbox_view() const;
+    // 台本の shot_stage を入れる（tasks.md T18 の決定13）。stage は 0 から数え、段階の数より小さい
+    void set_shot_stage_for_debug(int stage);
 #endif
 
 private:
@@ -63,11 +67,8 @@ private:
     Rectangle player_movable_area_{};  // 当たり判定の中心が動ける範囲。start で、自機の文字の大きさから決める
 
     BulletPool<PLAYER_BULLET_CAPACITY> player_bullets_;
-    int updates_since_shot_ = 0;        // 前に撃ってから呼ばれた update() の回数
+    PlayerShot shot_;                   // 撃つ間隔とショットの段階（tasks.md T18 の決定4）
     Vector2 bullet_draw_offset_{};      // 弾の文字の中心を位置に合わせて描くときの、draw_text に渡す位置のずれ
-#ifdef DEBUG
-    std::size_t player_bullets_dropped_ = 0;  // 満杯で撃てなかった回数の累計（tasks.md T14 の決定5）
-#endif
 
     // 残機と復活（tasks.md T17 の決定6・7）
     int lives_ = 0;                    // 残機（0 で当たるとゲームオーバー）

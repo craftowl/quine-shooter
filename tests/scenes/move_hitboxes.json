@@ -4,6 +4,7 @@
   "frames": 320,
   "capture": [259, 319],
   "show_hitboxes": true,
+  "shot_stage": 1,
   "input": [
     { "from": 200, "to": 259, "hold": ["left"] },
     { "from": 260, "to": 319, "hold": ["right", "up", "slow"] }

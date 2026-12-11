@@ -1,0 +1,9 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/boss_only.json",
+  "frames": 201,
+  "capture": [0, 1, 200],
+  "show_hitboxes": true,
+  "shot_stage": 4,
+  "input": []
+}

@@ -8,6 +8,7 @@
 
 #include "raylib.h"
 
+#include "game/params.h"
 #include "nlohmann/json.hpp"
 
 namespace stg::debug {
@@ -131,7 +132,7 @@ std::optional<SceneScript> parse_scene_script(const char* text, std::string& err
         fail(error, "The top level is not an object");
         return std::nullopt;
     }
-    warn_unknown_keys(root, "", {"start", "waves", "frames", "capture", "show_hitboxes", "input"});
+    warn_unknown_keys(root, "", {"start", "waves", "frames", "capture", "show_hitboxes", "shot_stage", "input"});
 
     SceneScript script;
     // 最初の画面（tasks.md T19 の決定9）。"title" か "game"
@@ -203,6 +204,17 @@ std::optional<SceneScript> parse_scene_script(const char* text, std::string& err
     }
     script.show_hitboxes = show_hitboxes->get<bool>();
 
+    // 始めのショットの段階（tasks.md T18 の決定13）。上限は params.json の段階の数なので、check_shot_stage で確かめる
+    const json* shot_stage = find_key(root, "shot_stage", "shot_stage", error);
+    if (shot_stage == nullptr) {
+        return std::nullopt;
+    }
+    const std::optional<int> stage = read_int(*shot_stage, "shot_stage", 1, static_cast<int>(MAX_SHOT_STAGES), error);
+    if (!stage.has_value()) {
+        return std::nullopt;
+    }
+    script.shot_stage = *stage;
+
     // 押しているキーの範囲。0 ≤ from ≤ to ≤ frames - 1
     const json* input = find_key(root, "input", "input", error);
     if (input == nullptr) {
@@ -247,6 +259,20 @@ std::optional<SceneScript> parse_scene_script(const char* text, std::string& err
         script.input.push_back(span);
     }
     return script;
+}
+
+bool check_shot_stage(const SceneScript& script, std::size_t stage_count) {
+    // タイトルで START を選ぶと段階が 1 に戻るので、"start": "title" の台本では 1 しか書けない（決定5・13）
+    if (!script.start_in_game && script.shot_stage != 1) {
+        TraceLog(LOG_ERROR, "SCENE: shot_stage is %d but must be 1 when start is \"title\"", script.shot_stage);
+        return false;
+    }
+    if (script.shot_stage < 1 || static_cast<std::size_t>(script.shot_stage) > stage_count) {
+        TraceLog(LOG_ERROR, "SCENE: Out of range: shot_stage is %d (must be >= 1 and <= %zu, the number of shot.stages)",
+                 script.shot_stage, stage_count);
+        return false;
+    }
+    return true;
 }
 
 std::optional<SceneRun> load_scene_run(int argc, char** argv) {

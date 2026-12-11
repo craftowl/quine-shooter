@@ -33,6 +33,8 @@ public:
 #ifdef DEBUG
     // デバッグ表示と当たり判定の表示に渡すため
     [[nodiscard]] const Game& game() const;
+    // 台本の shot_stage を入れる（tasks.md T18 の決定13）。stage は 0 から数え、段階の数より小さい。init のあとで呼ぶ
+    void set_shot_stage_for_debug(int stage);
 #endif
 
 private:

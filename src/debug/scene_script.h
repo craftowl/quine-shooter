@@ -2,6 +2,7 @@
 
 #ifdef DEBUG
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>
@@ -24,6 +25,7 @@ struct SceneScript {
     int frames = 0;              // 回すフレームの数
     std::vector<int> captures;   // 撮るフレームの番号（小さい順。フレーム N は、update() を N＋1 回回したあとの画面）
     bool show_hitboxes = false;  // 当たり判定の表示（tasks.md T16 の決定12）
+    int shot_stage = 1;          // 始めのショットの段階（1 から数える。tasks.md T18 の決定13）
     std::vector<InputSpan> input;
 
     // frame で押しているキー。重なった範囲のキーは、どれも押しているとみなす
@@ -34,6 +36,10 @@ struct SceneScript {
 // TraceLog にも出す。知らない JSON のキーは、失敗にせず TraceLog に警告を出す（hold の中の知らない値は失敗）。
 // 起動の終わり（end_startup_allocations）より前に呼ぶ（ADR 0007）
 [[nodiscard]] std::optional<SceneScript> parse_scene_script(const char* text, std::string& error);
+
+// script の shot_stage が 1 から stage_count まで（"start": "title" なら 1）かを確かめる（tasks.md T18 の決定13）。
+// 外れたら、理由（英語。キーの名前を含む）を TraceLog に出して false
+[[nodiscard]] bool check_shot_stage(const SceneScript& script, std::size_t stage_count);
 
 // 起動の引数で渡された台本と書き出し先（tasks.md T16d）
 struct SceneRun {

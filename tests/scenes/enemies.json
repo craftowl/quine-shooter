@@ -4,5 +4,6 @@
   "frames": 420,
   "capture": [0, 119, 300, 419],
   "show_hitboxes": false,
+  "shot_stage": 1,
   "input": []
 }

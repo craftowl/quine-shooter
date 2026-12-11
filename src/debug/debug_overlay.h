@@ -10,7 +10,10 @@ namespace stg::debug {
 struct ObjectCounts {
     std::size_t player_bullets = 0;
     std::size_t player_bullet_capacity = 0;
-    std::size_t player_bullets_dropped = 0;  // 起動してから、満杯で撃てなかった回数の累計
+    std::size_t player_bullets_dropped = 0;  // 起動してから、満杯で撃てなかった弾の数の累計
+    // ショットの段階と段階の数（tasks.md T18 の決定12）。どちらも 1 から数える
+    std::size_t shot_stage = 0;
+    std::size_t shot_stage_count = 0;
     // 敵のプールにいる数と容量（tasks.md T16 の決定14）
     std::size_t zako = 0;
     std::size_t zako_capacity = 0;

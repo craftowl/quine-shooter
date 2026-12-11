@@ -49,6 +49,7 @@ void draw_overlay(const char* reload_status, const char* scene, const ObjectCoun
     // オブジェクトの数（tasks.md T14）
     ImGui::Text("Player bullets: %zu / %zu", counts.player_bullets, counts.player_bullet_capacity);
     ImGui::Text("Player bullets dropped: %zu", counts.player_bullets_dropped);
+    ImGui::Text("Shot stage: %zu / %zu", counts.shot_stage, counts.shot_stage_count);
     ImGui::Text("Zako: %zu / %zu", counts.zako, counts.zako_capacity);
     ImGui::Text("Zako dropped: %zu", counts.zakos_dropped);
     ImGui::Text("Boss: %zu / %zu", counts.boss, counts.boss_capacity);

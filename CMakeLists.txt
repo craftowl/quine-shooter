@@ -104,6 +104,7 @@ add_executable(2DShooting
     src/game/game.cpp
     src/game/params.cpp
     src/game/player.cpp
+    src/game/player_shot.cpp
     src/game/scene_manager.cpp
     src/game/stage_progress.cpp
     src/game/wave_data.cpp

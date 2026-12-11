@@ -334,10 +334,10 @@ void render() {
 #ifdef DEBUG
     // チェックボックスで切り替えた表示は、次のフレームから変わる
     if constexpr (HOT_RELOAD_AVAILABLE) {
-        debug::draw_overlay(params_reloader.last_status(), scene_name(scenes.scene()), scenes.game().object_counts(),
-                            show_hitboxes);
+        debug::draw_overlay(params_reloader.last_status(), scene_name(scenes.scene()),
+                            scenes.game().object_counts(params), show_hitboxes);
     } else {
-        debug::draw_overlay("", scene_name(scenes.scene()), scenes.game().object_counts(), show_hitboxes);
+        debug::draw_overlay("", scene_name(scenes.scene()), scenes.game().object_counts(params), show_hitboxes);
     }
 #endif
     EndDrawing();
@@ -433,6 +433,9 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
         if (stg::scene_run.has_value()) {
             waves_directory = "";
             waves_path = stg::scene_run->script.waves.c_str();
+            // 段階の数は params.json を読んでから分かるので、ここで確かめる（tasks.md T18 の決定13）
+            loaded = (!params_loaded || stg::debug::check_shot_stage(stg::scene_run->script, stg::params.shot.stage_count)) &&
+                     loaded;
         }
     }
 #endif
@@ -449,9 +452,10 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
         stg::scenes.init(stg::text_renderer, stg::waves, stg::params, stg::CAN_QUIT, first);
 #ifdef DEBUG
         if constexpr (stg::IS_HEADLESS) {
-            // ヘッドレス版は、台本を回して終わる（ADR 0010）
-            stg::debug::end_startup_allocations();
+            // ヘッドレス版は、台本を回して終わる（ADR 0010）。始めのショットの段階は台本で決める（tasks.md T18 の決定13）
             const stg::debug::SceneRun& run = *stg::scene_run;
+            stg::scenes.set_shot_stage_for_debug(run.script.shot_stage - 1);
+            stg::debug::end_startup_allocations();
             const bool completed = stg::debug::run_scene(run.script, stg::scene_frame, run.out_dir.c_str(), run.name.c_str());
             stg::text_renderer.unload();
             CloseWindow();

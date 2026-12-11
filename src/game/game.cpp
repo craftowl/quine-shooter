@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
-#include <limits>
 #include <optional>
 
 #include "core/window.h"
@@ -20,10 +19,8 @@ constexpr Color HITBOX_COLOR = RED;  // 自機の文字に重ねても見える�
 // 自機の弾の文字と色（tasks.md T14 の決定9）。動かしてみて見えにくければ変える
 constexpr char PLAYER_BULLET_CHAR = '|';
 constexpr Color PLAYER_BULLET_COLOR = RAYWHITE;
-// 弾を撃つ位置の、自機の中心からのずれ（自機の文字の上端のあたり）と、弾の中心がこの外に出たら消す範囲
-// （画面を左右に 1px ずつ、上下に 5px ずつ広げる。弾の文字が画面から消えるまで残す）。tasks.md T16c の決めたことの2。
-// 起動時に文字の大きさから測ると拡大率で少し変わり、画面によって当たる文字が変わるので、定数にする（ADR 0003）
-constexpr float SHOT_SPAWN_OFFSET_Y = -3.5f;
+// 弾の中心がこの外に出たら消す範囲（画面を左右に 1px ずつ、上下に 5px ずつ広げる。弾の文字が画面から消えるまで残す）。
+// tasks.md T16c の決めたことの2。撃つ位置のずれ（SHOT_SPAWN_OFFSET_Y）は player_shot.h
 constexpr Rectangle PLAYER_BULLET_ALIVE_AREA = {-1.0f, -5.0f, static_cast<float>(SCREEN_WIDTH) + 2.0f,
                                                 static_cast<float>(SCREEN_HEIGHT) + 10.0f};
 
@@ -127,8 +124,8 @@ void Game::reset(const Params& params) {
     player_hitbox_radius_ = params.player.hitbox_radius;
 
     player_bullets_.clear();
-    // 最初の update() で撃つように、撃つ回数に達した状態にしておく（T14 の決定8、T19 の決定6）
-    updates_since_shot_ = std::numeric_limits<int>::max();
+    // 段階を 1 に戻し、最初の update() で撃つようにする（T14 の決定8、T19 の決定6、T18 の決定5）
+    shot_.reset();
 
     zakos_.clear();
     bosses_.clear();
@@ -291,6 +288,8 @@ bool Game::break_enemy_cell_hit_by(const Bullet& bullet, Vector2 zako_displaceme
 
 void Game::update(const InputState& input, const Params& params, float dt) {
     assert(!game_over_);
+    // ホットリロードで段階の数が減ったら、今の段階を新しい上限まで下げる（tasks.md T18 の決定2）
+    shot_.clamp_stage(params.shot);
     const Vector2 player_before = player_.position;
     update_player(player_, input, params.player, player_movable_area_, dt);
     const Vector2 player_displacement = {player_.position.x - player_before.x, player_.position.y - player_before.y};
@@ -343,19 +342,8 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     // ステージの進行（T20 の決定3〜5）。ウェーブを出すこと、区切りとクリアで敵と敵弾を消すことは、自機の当たり判定の
     // あとに行う（決定5）
     progress_.update(params, dt, zakos_, bosses_, enemy_bullets_);
-    // 撃つ回数は毎回求める。ホットリロードで interval が変わっても、次の判定から反映される（決定7）
-    if (updates_since_shot_ >= seconds_to_updates(params.shot.interval, dt)) {
-        const Vector2 position = {player_.position.x, player_.position.y + SHOT_SPAWN_OFFSET_Y};
-        // 満杯なら撃たない（決定5）。撃てなかった回数を数えるのは、デバッグ機能のあるビルドだけ
-        [[maybe_unused]] const bool spawned = player_bullets_.spawn(position, {0.0f, -params.shot.bullet_speed});
-#ifdef DEBUG
-        if (!spawned) {
-            ++player_bullets_dropped_;
-        }
-#endif
-        updates_since_shot_ = 0;
-    }
-    ++updates_since_shot_;
+    // 自機が今の段階の並びで撃つ（tasks.md T18 の決定4）
+    shot_.update(params.shot, player_.position, dt, player_bullets_);
     shoot_from_bosses(params, dt);
 }
 
@@ -417,10 +405,12 @@ void Game::draw_enemy(const render::TextRenderer& text, const Enemy& enemy) cons
 }
 
 #ifdef DEBUG
-debug::ObjectCounts Game::object_counts() const {
+debug::ObjectCounts Game::object_counts(const Params& params) const {
     debug::ObjectCounts counts{.player_bullets = player_bullets_.count(),
                                .player_bullet_capacity = player_bullets_.capacity(),
-                               .player_bullets_dropped = player_bullets_dropped_,
+                               .player_bullets_dropped = shot_.dropped(),
+                               .shot_stage = static_cast<std::size_t>(shot_.stage()) + 1,
+                               .shot_stage_count = params.shot.stage_count,
                                .zako = zakos_.count(),
                                .zako_capacity = zakos_.capacity(),
                                .boss = bosses_.count(),
@@ -443,6 +433,10 @@ debug::HitboxView Game::hitbox_view() const {
             .enemy_bullets = enemy_bullets_.bullets(),
             .player_position = player_.position,
             .player_hitbox_radius = player_hitbox_radius_};
+}
+
+void Game::set_shot_stage_for_debug(int stage) {
+    shot_.set_stage_for_debug(stage);
 }
 #endif
 

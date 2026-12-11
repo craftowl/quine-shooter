@@ -9,7 +9,21 @@
   },
   "shot": {
     "interval": 0.1,
-    "bullet_speed": 960
+    "bullet_speed": 960,
+    "stages": [
+      { "bullets": [ { "offset_x": 0, "angle": 0 } ] },
+      { "bullets": [ { "offset_x": -6, "angle": 0 }, { "offset_x": 6, "angle": 0 } ] },
+      { "bullets": [ { "offset_x": -10, "angle": 0 }, { "offset_x": 0, "angle": 0 }, { "offset_x": 10, "angle": 0 } ] },
+      { "bullets": [
+        { "offset_x": -10, "angle": 0 }, { "offset_x": 0, "angle": 0 }, { "offset_x": 10, "angle": 0 },
+        { "offset_x": 10, "angle": 10 }, { "offset_x": -10, "angle": -10 }
+      ] },
+      { "bullets": [
+        { "offset_x": -10, "angle": 0 }, { "offset_x": 0, "angle": 0 }, { "offset_x": 10, "angle": 0 },
+        { "offset_x": 10, "angle": 10 }, { "offset_x": -10, "angle": -10 },
+        { "offset_x": 10, "angle": 20 }, { "offset_x": -10, "angle": -20 }
+      ] }
+    ]
   },
   "enemies": {
     "zako_dummy": { "speed": 60, "hp": 10 },

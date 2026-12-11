@@ -262,6 +262,10 @@ bool SceneManager::shows_game() const {
 const Game& SceneManager::game() const {
     return game_;
 }
+
+void SceneManager::set_shot_stage_for_debug(int stage) {
+    game_.set_shot_stage_for_debug(stage);
+}
 #endif
 
 }  // namespace stg
