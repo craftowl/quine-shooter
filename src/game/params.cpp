@@ -15,6 +15,8 @@ using nlohmann::json;
 
 // 速さの上限（px/秒）。画面の幅の10倍/秒（design.md §5）。上限がないと、float にしたときに無限大になりうる
 constexpr double MAX_SPEED = 4800.0;
+// 雑魚の速さの上限（px/秒）。揺れを含めた速さの合計の目安で、体のすり抜けが起きないようにする（tasks.md T21 の決定2）
+constexpr double MAX_ZAKO_SPEED = 150.0;
 // 撃つ間隔の上限（秒）。それより遅いと、撃ち続けているように見えない（tasks.md T14 の決定7）
 constexpr double MAX_SHOT_INTERVAL = 1.0;
 // 敵の HP の範囲。上限は書き間違い（2000000 など）を止めるための値（tasks.md T16 の決定11）
@@ -325,7 +327,7 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     if (enemies == nullptr) {
         return std::nullopt;
     }
-    warn_unknown_keys(*enemies, "enemies.", {"zako_dummy", "boss_dummy"});
+    warn_unknown_keys(*enemies, "enemies.", {"zako_dummy", "zako_straight", "boss_dummy"});
     const json* zako_dummy = find_object(*enemies, "zako_dummy", "enemies.zako_dummy", error);
     if (zako_dummy == nullptr) {
         return std::nullopt;
@@ -338,6 +340,32 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     const std::optional<int> zako_dummy_hp =
         read_integer(*zako_dummy, "hp", MIN_HP, MAX_HP, "enemies.zako_dummy.hp", error);
     if (!zako_dummy_hp.has_value()) {
+        return std::nullopt;
+    }
+    // 雑魚A（tasks.md T21a の決定1）
+    const json* zako_straight = find_object(*enemies, "zako_straight", "enemies.zako_straight", error);
+    if (zako_straight == nullptr) {
+        return std::nullopt;
+    }
+    warn_unknown_keys(*zako_straight, "enemies.zako_straight.", {"speed", "hp", "shot_interval", "bullet_speed"});
+    const std::optional<float> zako_straight_speed =
+        read_positive(*zako_straight, "speed", MAX_ZAKO_SPEED, "enemies.zako_straight.speed", error);
+    if (!zako_straight_speed.has_value()) {
+        return std::nullopt;
+    }
+    const std::optional<int> zako_straight_hp =
+        read_integer(*zako_straight, "hp", MIN_HP, MAX_HP, "enemies.zako_straight.hp", error);
+    if (!zako_straight_hp.has_value()) {
+        return std::nullopt;
+    }
+    const std::optional<float> zako_straight_shot_interval =
+        read_positive(*zako_straight, "shot_interval", MAX_DURATION, "enemies.zako_straight.shot_interval", error);
+    if (!zako_straight_shot_interval.has_value()) {
+        return std::nullopt;
+    }
+    const std::optional<float> zako_straight_bullet_speed =
+        read_speed(*zako_straight, "bullet_speed", "enemies.zako_straight.bullet_speed", error);
+    if (!zako_straight_bullet_speed.has_value()) {
         return std::nullopt;
     }
     const json* boss_dummy = find_object(*enemies, "boss_dummy", "enemies.boss_dummy", error);
@@ -363,6 +391,10 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     }
     params.enemies.zako_dummy.speed = *zako_dummy_speed;
     params.enemies.zako_dummy.hp = *zako_dummy_hp;
+    params.enemies.zako_straight.speed = *zako_straight_speed;
+    params.enemies.zako_straight.hp = *zako_straight_hp;
+    params.enemies.zako_straight.shot_interval = *zako_straight_shot_interval;
+    params.enemies.zako_straight.bullet_speed = *zako_straight_bullet_speed;
     params.enemies.boss_dummy.hp = *boss_dummy_hp;
     params.enemies.boss_dummy.shot_interval = *boss_dummy_shot_interval;
     params.enemies.boss_dummy.bullet_speed = *boss_dummy_bullet_speed;

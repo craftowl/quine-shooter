@@ -1,0 +1,1 @@
+{"stages": [{"waves": [{"enemies": [{"id": "zako_straight", "position": {"x": 300, "y": -70}}, {"id": "zako_straight", "position": {"x": 400, "y": -300}}, {"id": "zako_straight", "position": {"x": 4.25, "y": -200}}, {"id": "zako_dummy", "position": {"x": 210, "y": -262}}]}, {"enemies": [{"id": "boss_dummy", "position": {"x": 24, "y": 24}}]}]}]}

@@ -13,6 +13,7 @@
 #include "raylib.h"
 
 #include "enemies/enemy_text.h"
+#include "game/wave_data.h"
 
 namespace stg {
 
@@ -39,6 +40,13 @@ struct Enemy {
     int hp = 0;                                       // 残りの HP（T16b の着手前に決めたことの3）
     int max_hp = 0;                                   // 置いたときの HP（params の値を写す）
     bool entered = false;  // 体が一度でも画面と重なったか（tasks.md T20 の決定6。入ったあとで外に出たら消す）
+    // 雑魚の種類と状態（tasks.md T21 の決定3、T21a の決定3）。ボスは kind のほかを使わない
+    EnemyKind kind = EnemyKind::ZakoDummy;
+    int age_updates = 0;         // 置いてから呼ばれた update() の回数（その回の動きを求めたあとで1増やす）
+    Vector2 spawn_position{};    // 置いた位置（マスクの左上）
+    int stop_age_updates = -1;   // 止まる y に着いたときの age_updates（雑魚C。着く前は −1）
+    int updates_since_shot = 0;  // 体が画面と重なっている間に、置いてから、または撃ってから呼ばれた update() の回数
+    Vector2 displacement{};      // その update() で動いた分（自機の弾の当たり判定で、通り道の始点に足す）
 };
 
 // 敵のプール（tasks.md T16 の決定5）。BulletPool と同じく、生きている敵を配列の前に詰めて持ち、
@@ -48,7 +56,7 @@ template <std::size_t Capacity>
 class EnemyPool {
 public:
     // 置く。満杯なら置かずに false を返す。text の列数 × 行数は MAX_ENEMY_CELLS 以下。hp は 1 以上
-    [[nodiscard]] bool spawn(const EnemyText& text, Vector2 position, int hp) {
+    [[nodiscard]] bool spawn(EnemyKind kind, const EnemyText& text, Vector2 position, int hp) {
         assert(text.columns > 0 && text.rows > 0);
         assert(hp >= 1);
         const std::size_t cell_count = static_cast<std::size_t>(text.columns) * static_cast<std::size_t>(text.rows);
@@ -71,6 +79,12 @@ public:
         enemy.hp = hp;
         enemy.max_hp = hp;
         enemy.entered = false;
+        enemy.kind = kind;
+        enemy.age_updates = 0;
+        enemy.spawn_position = position;
+        enemy.stop_age_updates = -1;
+        enemy.updates_since_shot = 0;
+        enemy.displacement = Vector2{0.0f, 0.0f};
         ++count_;
         return true;
     }

@@ -82,7 +82,7 @@ private:
     int updates_since_boss_shot_ = 0;  // ボスがいる間に、置いてから、または前に撃ってから呼ばれた update() の回数
     Vector2 enemy_bullet_draw_offset_{};
 #ifdef DEBUG
-    std::size_t enemy_bullets_dropped_ = 0;  // 満杯で撃てなかった回数の累計（決定8）
+    std::size_t enemy_bullets_dropped_ = 0;  // 満杯で撃てなかった回数の累計（決定8。雑魚の弾も足す。T21a）
 #endif
 
     // パワーアップアイテム P（tasks.md T18 の決定6〜8・10）
@@ -115,10 +115,10 @@ private:
     // ボスが、撃つ瞬間の自機の位置へ向けて撃つ（決定2）
     void shoot_from_bosses(const Params& params, float dt);
     // bullet の通り道がいちばん手前で通る生きている文字を探し、あれば壊して HP を1減らす（判定と壊すことを1つの関数で
-    // 行う。tasks.md T16 の決定9・10・11）。当たったら true（弾を消す）。zako_displacement は、このフレームに雑魚が
-    // 動いた分（通り道の始点に足して、雑魚から見た弾の動きで調べる）。壊したのが '$' なら、そのマスの中心にアイテムを出す
-    // （T18 の決定6）
-    [[nodiscard]] bool break_enemy_cell_hit_by(const Bullet& bullet, Vector2 zako_displacement, float dt);
+    // 行う。tasks.md T16 の決定9・10・11）。当たったら true（弾を消す）。雑魚は、その回に動いた分（Enemy の
+    // displacement）を通り道の始点に足して、雑魚から見た弾の動きで調べる（T21 の決定3）。壊したのが '$' なら、そのマスの
+    // 中心にアイテムを出す（T18 の決定6）
+    [[nodiscard]] bool break_enemy_cell_hit_by(const Bullet& bullet, float dt);
     void draw_enemy(const render::TextRenderer& text, const Enemy& enemy) const;
 };
 

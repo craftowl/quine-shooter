@@ -10,7 +10,8 @@
 namespace stg {
 namespace {
 
-constexpr std::string_view ZAKO_ID = "zako_dummy";
+constexpr std::string_view ZAKO_DUMMY_ID = "zako_dummy";
+constexpr std::string_view ZAKO_STRAIGHT_ID = "zako_straight";
 constexpr std::string_view BOSS_ID = "boss_dummy";
 
 // 「STAGE n」と「ALL CLEAR」の位置と色（tasks.md T20 の決定4）。縦はメニューの見出しと同じ（T19 の HEADING_Y）
@@ -46,7 +47,8 @@ const char* phase_name(StageProgress::Phase phase) {
 void StageProgress::init(const WaveData& waves) {
     assert(!waves.stages.empty());
     waves_ = &waves;
-    zako_text_ = find_embedded_enemy(ZAKO_ID);
+    zako_dummy_text_ = find_embedded_enemy(ZAKO_DUMMY_ID);
+    zako_straight_text_ = find_embedded_enemy(ZAKO_STRAIGHT_ID);
     boss_text_ = find_embedded_enemy(BOSS_ID);
 }
 
@@ -76,19 +78,27 @@ void StageProgress::spawn_wave(const Params& params, EnemyPool<ZAKO_CAPACITY>& z
     const Wave& wave = current_wave();
     int spawned_zakos = 0;
     int dropped_zakos = 0;
+    // 満杯なら置かずに飛ばす（決定7）。HP は置くときの params の値（T16 の決定11）。テキストと HP は種類ごとに選ぶ
+    // （T21a の決定4）
+    const auto spawn_zako = [&](const WaveSpawn& spawn, const EnemyText& text, int hp) {
+        if (zakos.spawn(spawn.kind, text, spawn.position, hp)) {
+            ++spawned_zakos;
+        } else {
+            ++dropped_zakos;
+        }
+    };
     for (const WaveSpawn& spawn : wave.spawns) {
         switch (spawn.kind) {
         case EnemyKind::ZakoDummy:
-            // 満杯なら置かずに飛ばす（決定7）。HP は置くときの params の値（T16 の決定11）
-            if (zakos.spawn(zako_text_, spawn.position, params.enemies.zako_dummy.hp)) {
-                ++spawned_zakos;
-            } else {
-                ++dropped_zakos;
-            }
+            spawn_zako(spawn, zako_dummy_text_, params.enemies.zako_dummy.hp);
+            break;
+        case EnemyKind::ZakoStraight:
+            spawn_zako(spawn, zako_straight_text_, params.enemies.zako_straight.hp);
             break;
         case EnemyKind::BossDummy: {
             // ボスのウェーブは最後に1つだけで、ボスは倒すまでいなくならないので、置くときは必ず空いている（決定7）
-            [[maybe_unused]] const bool spawned = bosses.spawn(boss_text_, spawn.position, params.enemies.boss_dummy.hp);
+            [[maybe_unused]] const bool spawned =
+                bosses.spawn(spawn.kind, boss_text_, spawn.position, params.enemies.boss_dummy.hp);
             assert(spawned);
             break;
         }

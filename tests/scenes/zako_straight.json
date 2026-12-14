@@ -1,0 +1,12 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/zako_straight.json",
+  "frames": 563,
+  "capture": [119, 150, 151, 208, 209, 230, 231, 290, 298, 299, 380, 381, 481, 482, 515, 561, 562],
+  "show_hitboxes": true,
+  "shot_stage": 1,
+  "input": [
+    { "from": 0, "to": 39, "hold": ["left"] },
+    { "from": 520, "to": 555, "hold": ["left"] }
+  ]
+}

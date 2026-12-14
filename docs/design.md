@@ -168,6 +168,10 @@ int main() {
 | `shot.stages` | 配列 | ショットの段階ごとの弾の並び（段階の数は配列の長さ。1つ目が段階1）。各段階は `bullets`（1回に撃つ弾の並び。並びの順に撃つ）を持ち、各弾は `offset_x`（px。自機の中心からの横のずれ。右が正）と `angle`（度。真上が 0、右が正）を持つ。ホットリロードで段階の数を減らし、今の段階が上限を超えたら、次の `update()` の最初で上限まで下げる | 段階は 1〜8 個、`bullets` は段階ごとに 1〜16 個、`offset_x` は −32〜32、`angle` は −60〜60（どれも端を含む） | T18a |
 | `enemies.zako_dummy.speed` | 数 | px/秒（仮の雑魚 `zako_dummy` の速さ。下向き。T21 からは、テスト用の台本のウェーブ定義からだけ使う。tasks.md の T21 の決定5） | 0 より大きく 4800 以下 | T16a |
 | `enemies.zako_dummy.hp` | 整数 | 置いたときの HP（仮の雑魚 `zako_dummy`。文字に当たるたびに1減る。ホットリロードで変えると、これから置く雑魚から変わる。小数は失敗） | 1 以上 10000 以下 | T16b |
+| `enemies.zako_straight.speed` | 数 | px/秒（雑魚A `zako_straight` の速さ。下向き。ホットリロードで変えると、流れている雑魚A の速さも次の `update()` から変わる） | 0 より大きく 150 以下（揺れを含めた雑魚の速さの合計の目安。tasks.md の T21 の決定2） | T21a |
+| `enemies.zako_straight.hp` | 整数 | 置いたときの HP（雑魚A。ホットリロードで変えると、これから置く雑魚A から変わる。小数は失敗） | 1 以上 10000 以下 | T21a |
+| `enemies.zako_straight.shot_interval` | 数 | 秒（雑魚A が、体が画面と重なってから、または撃ってから、次に真下へ撃つまで。中では `update()` の回数に丸める） | 0 より大きく 10 以下 | T21a |
+| `enemies.zako_straight.bullet_speed` | 数 | px/秒（雑魚A が真下へ撃つ弾の速さ） | 0 より大きく 4800 以下 | T21a |
 | `enemies.boss_dummy.hp` | 整数 | 置いたときの HP（仮のボス `boss_dummy`。文字に当たるたびに1減る。ホットリロードで変えると、これから置くボスから変わる。小数は失敗） | 1 以上 10000 以下 | T16b |
 | `enemies.boss_dummy.shot_interval` | 数 | 秒（仮のボスが自機を狙って撃つ間隔。中では `update()` の回数に丸める。T22 で置き換える） | 0 より大きく 10 以下 | T17 |
 | `enemies.boss_dummy.bullet_speed` | 数 | px/秒（仮のボスが撃つ弾の速さ） | 0 より大きく 4800 以下 | T17 |

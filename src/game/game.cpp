@@ -6,8 +6,8 @@
 #include <optional>
 
 #include "core/window.h"
-#include "enemies/zako_dummy.h"
 #include "game/collision.h"
+#include "game/zako_behavior.h"
 
 namespace stg {
 namespace {
@@ -53,24 +53,6 @@ Rectangle compute_player_movable_area(const render::TextRenderer& text) {
              static_cast<double>(bounds.height), static_cast<double>(area.x), static_cast<double>(area.x + area.width),
              static_cast<double>(area.y), static_cast<double>(area.y + area.height));
     return area;
-}
-
-// 敵の体（マスク全体の四角形）が、画面の外に完全に出たか（決定4）。4辺のどれから出ても true。
-// false なら、体が画面と少しでも重なっている（T20 の決定6 の「入った」）
-bool is_enemy_off_screen(const Enemy& enemy) {
-    const float width = static_cast<float>(enemy.text.columns) * ENEMY_CELL_WIDTH;
-    const float height = static_cast<float>(enemy.text.rows) * ENEMY_CELL_HEIGHT;
-    return enemy.position.x + width <= 0.0f || enemy.position.y + height <= 0.0f ||
-           enemy.position.x >= static_cast<float>(SCREEN_WIDTH) || enemy.position.y >= static_cast<float>(SCREEN_HEIGHT);
-}
-
-// 消す敵か（tasks.md T20 の決定6）。画面に入ったあとで外に完全に出たか、入らないまま置ける範囲の外に出たか
-bool should_remove_off_screen(const Enemy& enemy) {
-    if (enemy.entered) {
-        return is_enemy_off_screen(enemy);
-    }
-    return enemy.position.x < SPAWN_MIN_X || enemy.position.x > SPAWN_MAX_X || enemy.position.y < SPAWN_MIN_Y ||
-           enemy.position.y > SPAWN_MAX_Y;
 }
 
 // HP が 0 になったか、文字がすべて壊れたか（決定11）。倒れた敵は、そのフレームのあとの弾の当たる相手から外し、
@@ -253,7 +235,7 @@ void Game::shoot_from_bosses(const Params& params, float dt) {
     }
 }
 
-bool Game::break_enemy_cell_hit_by(const Bullet& bullet, Vector2 zako_displacement, float dt) {
+bool Game::break_enemy_cell_hit_by(const Bullet& bullet, float dt) {
     // 前の位置は、今の位置から「速度 × dt」を引いて求める（決定9。弾に前の位置を持たせない）
     const Vector2 from = {bullet.position.x - bullet.velocity.x * dt, bullet.position.y - bullet.velocity.y * dt};
     Enemy* nearest = nullptr;
@@ -264,7 +246,8 @@ bool Game::break_enemy_cell_hit_by(const Bullet& bullet, Vector2 zako_displaceme
         if (is_enemy_defeated(zako)) {
             continue;
         }
-        const Vector2 zako_from = {from.x + zako_displacement.x, from.y + zako_displacement.y};
+        // 雑魚ごとに、その回に動いた分を足す（tasks.md T21 の決定3）
+        const Vector2 zako_from = {from.x + zako.displacement.x, from.y + zako.displacement.y};
         const std::optional<CellHit> hit = find_first_hit_cell(zako, zako_from, bullet.position);
         if (hit.has_value() && (nearest == nullptr || hit->t < nearest_hit.t)) {
             nearest = &zako;
@@ -316,18 +299,8 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     const Vector2 player_displacement = {player_.position.x - player_before.x, player_.position.y - player_before.y};
     player_hitbox_radius_ = params.player.hitbox_radius;
 
-    // 敵を動かす（tasks.md T16 の決定4）。雑魚の速度は毎回求めるので、ホットリロードで速さを変えるとすぐ変わる。
-    // ボスは動かない
-    const Vector2 zako_velocity = zako_dummy_velocity(params.enemies.zako_dummy.speed);
-    // 画面の外から出す敵は、一度画面に入るまで消さない（T20 の決定6）
-    for (Enemy& zako : zakos_.enemies()) {
-        zako.position.x += zako_velocity.x * dt;
-        zako.position.y += zako_velocity.y * dt;
-        if (!zako.entered && !is_enemy_off_screen(zako)) {
-            zako.entered = true;
-        }
-    }
-    zakos_.remove_if([](const Enemy& zako) { return should_remove_off_screen(zako); });
+    // 敵を動かす（tasks.md T16 の決定4、T21a の決定4）。ボスは動かない
+    move_zakos(params.enemies, dt, zakos_);
 
     // アイテムを動かし、画面の下から出たものを消す。このあとの当たり判定で出たアイテムは、この回は動かさない
     // （tasks.md T18 の決定6・8）。落ちる速さは毎回 params から読むので、ホットリロードですぐ変わる（決定7）
@@ -339,9 +312,7 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     player_bullets_.move(dt);
 
     // 当たり判定（決定9）。動いたあとの位置どうしで調べ、当たった弾を消す。倒れた敵は、すべての弾を調べたあとで消す
-    const Vector2 zako_displacement = {zako_velocity.x * dt, zako_velocity.y * dt};
-    player_bullets_.remove_if(
-        [this, zako_displacement, dt](const Bullet& bullet) { return break_enemy_cell_hit_by(bullet, zako_displacement, dt); });
+    player_bullets_.remove_if([this, dt](const Bullet& bullet) { return break_enemy_cell_hit_by(bullet, dt); });
     player_bullets_.remove_if([](const Bullet& bullet) {
         return !BulletPool<PLAYER_BULLET_CAPACITY>::is_inside(bullet.position, PLAYER_BULLET_ALIVE_AREA);
     });
@@ -377,6 +348,12 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     // 自機が今の段階の並びで撃つ（tasks.md T18 の決定4）
     shot_.update(params.shot, player_.position, dt, player_bullets_);
     shoot_from_bosses(params, dt);
+    // 雑魚が撃つ（tasks.md T21a の決定3・4）。満杯で撃てなかった数を数えるのは、デバッグ機能のあるビルドだけ
+    [[maybe_unused]] const int zako_bullets_dropped =
+        shoot_from_zakos(params.enemies, player_.position, dt, zakos_, enemy_bullets_);
+#ifdef DEBUG
+    enemy_bullets_dropped_ += static_cast<std::size_t>(zako_bullets_dropped);
+#endif
 }
 
 void Game::draw(const render::TextRenderer& text, bool show_progress_text) const {

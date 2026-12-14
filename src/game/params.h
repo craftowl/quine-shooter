@@ -44,10 +44,18 @@ struct ShotParams {
     std::size_t stage_count = 0;  // 1 以上 MAX_SHOT_STAGES 以下
 };
 
-// 仮の雑魚 zako_dummy（tasks.md T16 の決定4）。T21 で置き換えるか消す
+// 仮の雑魚 zako_dummy（tasks.md T16 の決定4）。T21 からは、テスト用の台本のウェーブ定義からだけ使う（T21 の決定5）
 struct ZakoDummyParams {
     float speed = 0.0f;  // px/秒（下向き）
     int hp = 0;          // 置いたときの HP（tasks.md T16 の決定11）
+};
+
+// 雑魚A zako_straight（tasks.md T21a の決定1）。まっすぐ下へ進み、一定の間隔で真下へ1発撃つ
+struct ZakoStraightParams {
+    float speed = 0.0f;          // px/秒（下向き）
+    int hp = 0;                  // 置いたときの HP
+    float shot_interval = 0.0f;  // 秒（画面に入ってから、または撃ってから次に撃つまで）
+    float bullet_speed = 0.0f;   // px/秒（真下へ撃つ弾の速さ）
 };
 
 // 仮のボス boss_dummy（tasks.md T16 の決定11）。T22 で置き換える
@@ -60,6 +68,7 @@ struct BossDummyParams {
 // 敵ごとの値。敵 ID ごとに入れ子にする
 struct EnemiesParams {
     ZakoDummyParams zako_dummy;
+    ZakoStraightParams zako_straight;
     BossDummyParams boss_dummy;
 };
 

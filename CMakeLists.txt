@@ -109,6 +109,7 @@ add_executable(2DShooting
     src/game/scene_manager.cpp
     src/game/stage_progress.cpp
     src/game/wave_data.cpp
+    src/game/zako_behavior.cpp
     src/render/error_screen.cpp
     src/render/text_renderer.cpp
 )

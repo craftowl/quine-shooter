@@ -39,7 +39,8 @@ public:
 
 private:
     const WaveData* waves_ = nullptr;
-    EnemyText zako_text_{};  // 雑魚 zako_dummy の体のテキスト。init で、埋め込んだデータから探す
+    EnemyText zako_dummy_text_{};     // 雑魚 zako_dummy の体のテキスト。init で、埋め込んだデータから探す
+    EnemyText zako_straight_text_{};  // 雑魚A zako_straight の体のテキスト（tasks.md T21a の決定4）
     EnemyText boss_text_{};  // ボス boss_dummy の体のテキスト
     Phase phase_ = Phase::StageTitle;
     std::size_t stage_index_ = 0;  // 今のステージ（0 から）
