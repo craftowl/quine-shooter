@@ -1,6 +1,6 @@
 {
   "start": "game",
-  "waves": "data/waves/waves.json",
+  "waves": "tests/scenes/waves/dummy_stages.json",
   "frames": 420,
   "capture": [0, 119, 300, 419],
   "show_hitboxes": false,

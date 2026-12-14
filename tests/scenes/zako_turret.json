@@ -1,0 +1,222 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/zako_turret.json",
+  "frames": 660,
+  "capture": [
+    119,
+    120,
+    121,
+    150,
+    179,
+    180,
+    240,
+    278,
+    279,
+    280,
+    300,
+    309,
+    339,
+    359,
+    360,
+    361,
+    390,
+    391,
+    399,
+    459,
+    518,
+    519,
+    520,
+    565,
+    566,
+    571,
+    630,
+    631,
+    635
+  ],
+  "show_hitboxes": true,
+  "shot_stage": 1,
+  "input": [
+    {
+      "from": 120,
+      "to": 137,
+      "hold": [
+        "right"
+      ]
+    },
+    {
+      "from": 138,
+      "to": 155,
+      "hold": [
+        "left"
+      ]
+    },
+    {
+      "from": 156,
+      "to": 173,
+      "hold": [
+        "right"
+      ]
+    },
+    {
+      "from": 174,
+      "to": 191,
+      "hold": [
+        "left"
+      ]
+    },
+    {
+      "from": 192,
+      "to": 209,
+      "hold": [
+        "right"
+      ]
+    },
+    {
+      "from": 210,
+      "to": 227,
+      "hold": [
+        "left"
+      ]
+    },
+    {
+      "from": 228,
+      "to": 245,
+      "hold": [
+        "right"
+      ]
+    },
+    {
+      "from": 246,
+      "to": 263,
+      "hold": [
+        "left"
+      ]
+    },
+    {
+      "from": 264,
+      "to": 281,
+      "hold": [
+        "right"
+      ]
+    },
+    {
+      "from": 282,
+      "to": 299,
+      "hold": [
+        "left"
+      ]
+    },
+    {
+      "from": 300,
+      "to": 317,
+      "hold": [
+        "right"
+      ]
+    },
+    {
+      "from": 318,
+      "to": 335,
+      "hold": [
+        "left"
+      ]
+    },
+    {
+      "from": 336,
+      "to": 353,
+      "hold": [
+        "right"
+      ]
+    },
+    {
+      "from": 354,
+      "to": 371,
+      "hold": [
+        "left"
+      ]
+    },
+    {
+      "from": 372,
+      "to": 389,
+      "hold": [
+        "right"
+      ]
+    },
+    {
+      "from": 390,
+      "to": 407,
+      "hold": [
+        "left"
+      ]
+    },
+    {
+      "from": 408,
+      "to": 425,
+      "hold": [
+        "right"
+      ]
+    },
+    {
+      "from": 426,
+      "to": 443,
+      "hold": [
+        "left"
+      ]
+    },
+    {
+      "from": 444,
+      "to": 461,
+      "hold": [
+        "right"
+      ]
+    },
+    {
+      "from": 462,
+      "to": 479,
+      "hold": [
+        "left"
+      ]
+    },
+    {
+      "from": 480,
+      "to": 497,
+      "hold": [
+        "right"
+      ]
+    },
+    {
+      "from": 498,
+      "to": 515,
+      "hold": [
+        "left"
+      ]
+    },
+    {
+      "from": 516,
+      "to": 533,
+      "hold": [
+        "right"
+      ]
+    },
+    {
+      "from": 534,
+      "to": 551,
+      "hold": [
+        "left"
+      ]
+    },
+    {
+      "from": 552,
+      "to": 569,
+      "hold": [
+        "right"
+      ]
+    },
+    {
+      "from": 570,
+      "to": 587,
+      "hold": [
+        "left"
+      ]
+    }
+  ]
+}

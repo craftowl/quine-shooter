@@ -2,19 +2,19 @@
 
 #include <cmath>
 #include <initializer_list>
+#include <numbers>
 #include <string_view>
 #include <utility>
 
 #include "core/window.h"
-#include "nlohmann/json.hpp"
+#include "game/json_reader.h"
 
 namespace stg {
 namespace {
 
-using nlohmann::json;
+// 読み取りの道具は json_reader に移した（tasks.md T21b の決定6）
+using namespace json_reader;
 
-// 速さの上限（px/秒）。画面の幅の10倍/秒（design.md §5）。上限がないと、float にしたときに無限大になりうる
-constexpr double MAX_SPEED = 4800.0;
 // 雑魚の速さの上限（px/秒）。揺れを含めた速さの合計の目安で、体のすり抜けが起きないようにする（tasks.md T21 の決定2）
 constexpr double MAX_ZAKO_SPEED = 150.0;
 // 撃つ間隔の上限（秒）。それより遅いと、撃ち続けているように見えない（tasks.md T14 の決定7）
@@ -36,121 +36,16 @@ constexpr double MAX_SHOT_ANGLE = 60.0;
 // 最大 10px にして、取れる範囲の円を飛び越えないようにする
 constexpr double MAX_ITEM_FALL_SPEED = 600.0;
 constexpr double MAX_ITEM_PICKUP_RADIUS = 64.0;
-
-// 失敗の理由を error に入れ、TraceLog に出す（ADR 0006）
-void fail(std::string& error, std::string reason) {
-    TraceLog(LOG_WARNING, "PARAMS: %s", reason.c_str());
-    error = std::move(reason);
-}
-
-// object の中で、names にないキーを警告する。失敗にはしない（tasks.md の T12）
-void warn_unknown_keys(const json& object, const char* prefix, std::initializer_list<std::string_view> names) {
-    for (auto it = object.begin(); it != object.end(); ++it) {
-        bool known = false;
-        for (const std::string_view name : names) {
-            if (it.key() == name) {
-                known = true;
-            }
-        }
-        if (!known) {
-            TraceLog(LOG_WARNING, "PARAMS: Unknown key %s%s is ignored", prefix, it.key().c_str());
-        }
-    }
-}
-
-// object の中の name を、object として取り出す。path はエラーに出すキーの名前
-const json* find_object(const json& object, const char* name, const char* path, std::string& error) {
-    const auto it = object.find(name);
-    if (it == object.end()) {
-        fail(error, std::string("Missing key: ") + path);
-        return nullptr;
-    }
-    if (!it->is_object()) {
-        fail(error, std::string("Not an object: ") + path);
-        return nullptr;
-    }
-    return &*it;
-}
-
-// object の中の name を、有限の数として取り出す
-std::optional<double> find_number(const json& object, const char* name, const char* path, std::string& error) {
-    const auto it = object.find(name);
-    if (it == object.end()) {
-        fail(error, std::string("Missing key: ") + path);
-        return std::nullopt;
-    }
-    if (!it->is_number()) {
-        fail(error, std::string("Not a number: ") + path);
-        return std::nullopt;
-    }
-    const double number = it->get<double>();
-    if (!std::isfinite(number)) {
-        fail(error, std::string("Not a finite number: ") + path);
-        return std::nullopt;
-    }
-    return number;
-}
-
-// 範囲（min より大きく max 以下、または min 以上 max 以下）に入っているかを確かめる
-bool check_range(double number, double min, bool min_inclusive, double max, const char* path, std::string& error) {
-    const bool above_min = min_inclusive ? number >= min : number > min;
-    if (above_min && number <= max) {
-        return true;
-    }
-    fail(error, TextFormat("Out of range: %s is %g (must be %s %g and <= %g)", path, number, min_inclusive ? ">=" : ">",
-                           min, max));
-    return false;
-}
-
-// 0 より大きい値を float に変える。double では 0 より大きくても、float では 0 になるほど小さい値（1e-50 など）は、
-// 範囲の外として失敗にする（T14 のレビューの指摘）
-std::optional<float> to_positive_float(double number, const char* path, std::string& error) {
-    const float value = static_cast<float>(number);
-    if (value <= 0.0f) {
-        fail(error, TextFormat("Out of range: %s is %g (too small; must be > 0 as a float)", path, number));
-        return std::nullopt;
-    }
-    return value;
-}
-
-std::optional<float> read_speed(const json& object, const char* name, const char* path, std::string& error) {
-    const std::optional<double> speed = find_number(object, name, path, error);
-    if (!speed.has_value() || !check_range(*speed, 0.0, false, MAX_SPEED, path, error)) {
-        return std::nullopt;
-    }
-    return to_positive_float(*speed, path, error);
-}
-
-// 整数として読み、min 以上 max 以下かを確かめる（tasks.md T16 の決定11、T17 の決定3）。小数（10.0 を含む）は
-// 型の違いとして失敗にする
-std::optional<int> read_integer(const json& object, const char* name, double min, double max, const char* path,
-                                std::string& error) {
-    const auto it = object.find(name);
-    if (it == object.end()) {
-        fail(error, std::string("Missing key: ") + path);
-        return std::nullopt;
-    }
-    if (!it->is_number_integer()) {
-        fail(error, std::string("Not an integer: ") + path);
-        return std::nullopt;
-    }
-    // 整数だと確かめてから double で取り出す。とても大きい値は丸まるが、範囲の外として失敗にするので問題ない
-    const double number = it->get<double>();
-    if (!check_range(number, min, true, max, path, error)) {
-        return std::nullopt;
-    }
-    return static_cast<int>(number);
-}
-
-// 0 より大きく max 以下の数を読む（秒や px）
-std::optional<float> read_positive(const json& object, const char* name, double max, const char* path,
-                                   std::string& error) {
-    const std::optional<double> number = find_number(object, name, path, error);
-    if (!number.has_value() || !check_range(*number, 0.0, false, max, path, error)) {
-        return std::nullopt;
-    }
-    return to_positive_float(*number, path, error);
-}
+// 雑魚B の揺れの振れ幅（px）の上限と、周期（秒）の範囲（tasks.md T21b の決定8）。周期の下限がないと、振れ幅が 0 のときに
+// キーをまたぐ検査を通るとても小さい周期で、揺れの位置の式が NaN になる（レビューの指摘）。上限は seconds_to_updates の上限と同じ
+constexpr double MAX_SWAY_AMPLITUDE = 200.0;
+constexpr double MIN_SWAY_PERIOD = 0.5;
+constexpr double MAX_SWAY_PERIOD = 60.0;
+// 雑魚C の止まる y（px。画面の上半分）、扇を撃つ回数、扇の隣り合う弾の角度（度）の範囲（tasks.md T21b の決定9）
+constexpr double MAX_STOP_Y = 320.0;
+constexpr double MIN_VOLLEY_COUNT = 1.0;
+constexpr double MAX_VOLLEY_COUNT = 10.0;
+constexpr double MAX_SPREAD_ANGLE = 60.0;
 
 std::optional<Vector2> read_position(const json& player, const char* name, const char* path, std::string& error) {
     const json* position = find_object(player, name, path, error);
@@ -236,6 +131,127 @@ bool read_shot_stages(const json& shot, ShotParams& out, std::string& error) {
         stage_out.bullet_count = bullets->size();
     }
     out.stage_count = stages->size();
+    return true;
+}
+
+// object の中の name を数として読み、範囲に入っているかを確かめて、double のまま返す
+std::optional<double> read_number_in_range(const json& object, const char* name, double min, bool min_inclusive,
+                                           double max, const char* path, std::string& error) {
+    const std::optional<double> number = find_number(object, name, path, error);
+    if (!number.has_value() || !check_range(*number, min, min_inclusive, max, path, error)) {
+        return std::nullopt;
+    }
+    return number;
+}
+
+// enemies.zako_sway を読む（tasks.md T21b の決定3・8）
+bool read_zako_sway(const json& enemies, ZakoSwayParams& out, std::string& error) {
+    const json* sway = find_object(enemies, "zako_sway", "enemies.zako_sway", error);
+    if (sway == nullptr) {
+        return false;
+    }
+    warn_unknown_keys(*sway, "enemies.zako_sway.",
+                      {"speed", "hp", "sway_amplitude", "sway_period", "shot_interval", "bullet_speed"});
+    // キーをまたぐ検査は double で計算するので、速さ・振れ幅・周期は double のまま読む（決定3）
+    const std::optional<double> speed =
+        read_number_in_range(*sway, "speed", 0.0, false, MAX_ZAKO_SPEED, "enemies.zako_sway.speed", error);
+    if (!speed.has_value()) {
+        return false;
+    }
+    const std::optional<float> speed_float = to_positive_float(*speed, "enemies.zako_sway.speed", error);
+    if (!speed_float.has_value()) {
+        return false;
+    }
+    const std::optional<int> hp = read_integer(*sway, "hp", MIN_HP, MAX_HP, "enemies.zako_sway.hp", error);
+    if (!hp.has_value()) {
+        return false;
+    }
+    const std::optional<double> amplitude = read_number_in_range(
+        *sway, "sway_amplitude", 0.0, true, MAX_SWAY_AMPLITUDE, "enemies.zako_sway.sway_amplitude", error);
+    if (!amplitude.has_value()) {
+        return false;
+    }
+    const std::optional<double> period = read_number_in_range(*sway, "sway_period", MIN_SWAY_PERIOD, true,
+                                                              MAX_SWAY_PERIOD, "enemies.zako_sway.sway_period", error);
+    if (!period.has_value()) {
+        return false;
+    }
+    const std::optional<float> shot_interval =
+        read_positive(*sway, "shot_interval", MAX_DURATION, "enemies.zako_sway.shot_interval", error);
+    if (!shot_interval.has_value()) {
+        return false;
+    }
+    const std::optional<float> bullet_speed = read_speed(*sway, "bullet_speed", "enemies.zako_sway.bullet_speed", error);
+    if (!bullet_speed.has_value()) {
+        return false;
+    }
+    // 揺れの横の速さの最大と下へ進む速さを合わせて、雑魚の速さの目安を超えない（T21 の決定2、T21b の決定3）
+    // raylib の PI は float なので、double の π を使う
+    const double total_speed = *speed + *amplitude * 2.0 * std::numbers::pi / *period;
+    if (total_speed > MAX_ZAKO_SPEED) {
+        fail(error, TextFormat("Out of range: enemies.zako_sway.speed + sway_amplitude * 2 * pi / sway_period is %g "
+                               "(must be <= %g)",
+                               total_speed, MAX_ZAKO_SPEED));
+        return false;
+    }
+    out.speed = *speed_float;
+    out.hp = *hp;
+    out.sway_amplitude = static_cast<float>(*amplitude);
+    out.sway_period = static_cast<float>(*period);
+    out.shot_interval = *shot_interval;
+    out.bullet_speed = *bullet_speed;
+    return true;
+}
+
+// enemies.zako_turret を読む（tasks.md T21b の決定4・9）
+bool read_zako_turret(const json& enemies, ZakoTurretParams& out, std::string& error) {
+    const json* turret = find_object(enemies, "zako_turret", "enemies.zako_turret", error);
+    if (turret == nullptr) {
+        return false;
+    }
+    warn_unknown_keys(*turret, "enemies.zako_turret.",
+                      {"speed", "hp", "stop_y", "volley_count", "shot_interval", "spread_angle", "bullet_speed"});
+    const std::optional<float> speed =
+        read_positive(*turret, "speed", MAX_ZAKO_SPEED, "enemies.zako_turret.speed", error);
+    if (!speed.has_value()) {
+        return false;
+    }
+    const std::optional<int> hp = read_integer(*turret, "hp", MIN_HP, MAX_HP, "enemies.zako_turret.hp", error);
+    if (!hp.has_value()) {
+        return false;
+    }
+    const std::optional<double> stop_y =
+        read_number_in_range(*turret, "stop_y", 0.0, true, MAX_STOP_Y, "enemies.zako_turret.stop_y", error);
+    if (!stop_y.has_value()) {
+        return false;
+    }
+    const std::optional<int> volley_count = read_integer(*turret, "volley_count", MIN_VOLLEY_COUNT, MAX_VOLLEY_COUNT,
+                                                         "enemies.zako_turret.volley_count", error);
+    if (!volley_count.has_value()) {
+        return false;
+    }
+    const std::optional<float> shot_interval =
+        read_positive(*turret, "shot_interval", MAX_DURATION, "enemies.zako_turret.shot_interval", error);
+    if (!shot_interval.has_value()) {
+        return false;
+    }
+    const std::optional<float> spread_angle =
+        read_positive(*turret, "spread_angle", MAX_SPREAD_ANGLE, "enemies.zako_turret.spread_angle", error);
+    if (!spread_angle.has_value()) {
+        return false;
+    }
+    const std::optional<float> bullet_speed =
+        read_speed(*turret, "bullet_speed", "enemies.zako_turret.bullet_speed", error);
+    if (!bullet_speed.has_value()) {
+        return false;
+    }
+    out.speed = *speed;
+    out.hp = *hp;
+    out.stop_y = static_cast<float>(*stop_y);
+    out.volley_count = *volley_count;
+    out.shot_interval = *shot_interval;
+    out.spread_angle = *spread_angle;
+    out.bullet_speed = *bullet_speed;
     return true;
 }
 
@@ -327,7 +343,7 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     if (enemies == nullptr) {
         return std::nullopt;
     }
-    warn_unknown_keys(*enemies, "enemies.", {"zako_dummy", "zako_straight", "boss_dummy"});
+    warn_unknown_keys(*enemies, "enemies.", {"zako_dummy", "zako_straight", "zako_sway", "zako_turret", "boss_dummy"});
     const json* zako_dummy = find_object(*enemies, "zako_dummy", "enemies.zako_dummy", error);
     if (zako_dummy == nullptr) {
         return std::nullopt;
@@ -366,6 +382,11 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     const std::optional<float> zako_straight_bullet_speed =
         read_speed(*zako_straight, "bullet_speed", "enemies.zako_straight.bullet_speed", error);
     if (!zako_straight_bullet_speed.has_value()) {
+        return std::nullopt;
+    }
+    // 雑魚B・C（tasks.md T21b の決定3・4・8・9）
+    if (!read_zako_sway(*enemies, params.enemies.zako_sway, error) ||
+        !read_zako_turret(*enemies, params.enemies.zako_turret, error)) {
         return std::nullopt;
     }
     const json* boss_dummy = find_object(*enemies, "boss_dummy", "enemies.boss_dummy", error);

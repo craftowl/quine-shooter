@@ -103,6 +103,7 @@ add_executable(2DShooting
     src/game/collision.cpp
     src/game/game.cpp
     src/game/item_pool.cpp
+    src/game/json_reader.cpp
     src/game/params.cpp
     src/game/player.cpp
     src/game/player_shot.cpp

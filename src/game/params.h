@@ -58,6 +58,29 @@ struct ZakoStraightParams {
     float bullet_speed = 0.0f;   // px/秒（真下へ撃つ弾の速さ）
 };
 
+// 雑魚B zako_sway（tasks.md T21b の決定3・8）。左右に揺れながら下り、一定の間隔で自機を狙って1発撃つ。
+// speed ＋ sway_amplitude × 2π ÷ sway_period は 150 以下（読み込みのときに確かめる）
+struct ZakoSwayParams {
+    float speed = 0.0f;           // px/秒（下向き）
+    int hp = 0;                   // 置いたときの HP
+    float sway_amplitude = 0.0f;  // px（置いた x を中心にした振れ幅。0 なら揺れない）
+    float sway_period = 0.0f;     // 秒（揺れの周期）
+    float shot_interval = 0.0f;   // 秒（画面に入ってから、または撃ってから次に撃つまで）
+    float bullet_speed = 0.0f;    // px/秒（自機を狙って撃つ弾の速さ）
+};
+
+// 雑魚C zako_turret（tasks.md T21b の決定4・9）。stop_y まで下りて止まり、自機を狙った3方向の扇を volley_count 回
+// 撃ってから、下へ抜ける。止まる時間は volley_count × shot_interval
+struct ZakoTurretParams {
+    float speed = 0.0f;          // px/秒（入るときも抜けるときも下向き）
+    int hp = 0;                  // 置いたときの HP
+    float stop_y = 0.0f;         // px（止まる位置。体の上端）
+    int volley_count = 0;        // 止まっている間に扇を撃つ回数
+    float shot_interval = 0.0f;  // 秒（扇を撃つ間隔）
+    float spread_angle = 0.0f;   // 度（扇の隣り合う弾の角度）
+    float bullet_speed = 0.0f;   // px/秒
+};
+
 // 仮のボス boss_dummy（tasks.md T16 の決定11）。T22 で置き換える
 struct BossDummyParams {
     int hp = 0;                  // 置いたときの HP
@@ -69,6 +92,8 @@ struct BossDummyParams {
 struct EnemiesParams {
     ZakoDummyParams zako_dummy;
     ZakoStraightParams zako_straight;
+    ZakoSwayParams zako_sway;
+    ZakoTurretParams zako_turret;
     BossDummyParams boss_dummy;
 };
 

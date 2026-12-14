@@ -1,0 +1,35 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/zako_turret_hp.json",
+  "frames": 260,
+  "capture": [
+    119,
+    120,
+    159,
+    160,
+    219,
+    220,
+    233,
+    234,
+    240,
+    241
+  ],
+  "show_hitboxes": true,
+  "shot_stage": 2,
+  "input": [
+    {
+      "from": 120,
+      "to": 125,
+      "hold": [
+        "left"
+      ]
+    },
+    {
+      "from": 170,
+      "to": 181,
+      "hold": [
+        "right"
+      ]
+    }
+  ]
+}

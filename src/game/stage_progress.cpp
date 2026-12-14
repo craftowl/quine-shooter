@@ -12,6 +12,8 @@ namespace {
 
 constexpr std::string_view ZAKO_DUMMY_ID = "zako_dummy";
 constexpr std::string_view ZAKO_STRAIGHT_ID = "zako_straight";
+constexpr std::string_view ZAKO_SWAY_ID = "zako_sway";
+constexpr std::string_view ZAKO_TURRET_ID = "zako_turret";
 constexpr std::string_view BOSS_ID = "boss_dummy";
 
 // 「STAGE n」と「ALL CLEAR」の位置と色（tasks.md T20 の決定4）。縦はメニューの見出しと同じ（T19 の HEADING_Y）
@@ -49,6 +51,8 @@ void StageProgress::init(const WaveData& waves) {
     waves_ = &waves;
     zako_dummy_text_ = find_embedded_enemy(ZAKO_DUMMY_ID);
     zako_straight_text_ = find_embedded_enemy(ZAKO_STRAIGHT_ID);
+    zako_sway_text_ = find_embedded_enemy(ZAKO_SWAY_ID);
+    zako_turret_text_ = find_embedded_enemy(ZAKO_TURRET_ID);
     boss_text_ = find_embedded_enemy(BOSS_ID);
 }
 
@@ -94,6 +98,12 @@ void StageProgress::spawn_wave(const Params& params, EnemyPool<ZAKO_CAPACITY>& z
             break;
         case EnemyKind::ZakoStraight:
             spawn_zako(spawn, zako_straight_text_, params.enemies.zako_straight.hp);
+            break;
+        case EnemyKind::ZakoSway:
+            spawn_zako(spawn, zako_sway_text_, params.enemies.zako_sway.hp);
+            break;
+        case EnemyKind::ZakoTurret:
+            spawn_zako(spawn, zako_turret_text_, params.enemies.zako_turret.hp);
             break;
         case EnemyKind::BossDummy: {
             // ボスのウェーブは最後に1つだけで、ボスは倒すまでいなくならないので、置くときは必ず空いている（決定7）

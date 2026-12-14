@@ -1,0 +1,1 @@
+{"stages": [{"waves": [{"enemies": [{"id": "zako_turret", "position": {"x": 0, "y": -120}}, {"id": "zako_turret", "position": {"x": 370, "y": -260}}, {"id": "zako_turret", "position": {"x": 115, "y": 300}}]}, {"enemies": [{"id": "boss_dummy", "position": {"x": 24, "y": 24}}]}]}]}

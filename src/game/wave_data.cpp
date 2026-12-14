@@ -30,6 +30,8 @@ struct KnownEnemy {
 constexpr KnownEnemy KNOWN_ENEMIES[] = {
     {"zako_dummy", EnemyKind::ZakoDummy},
     {"zako_straight", EnemyKind::ZakoStraight},
+    {"zako_sway", EnemyKind::ZakoSway},
+    {"zako_turret", EnemyKind::ZakoTurret},
     {"boss_dummy", EnemyKind::BossDummy},
 };
 
@@ -37,6 +39,8 @@ bool is_boss(EnemyKind kind) {
     switch (kind) {
     case EnemyKind::ZakoDummy:
     case EnemyKind::ZakoStraight:
+    case EnemyKind::ZakoSway:
+    case EnemyKind::ZakoTurret:
         return false;
     case EnemyKind::BossDummy:
         return true;
@@ -123,7 +127,7 @@ std::optional<WaveSpawn> read_spawn(const json& item, const std::string& path, s
         }
     }
     if (known == nullptr) {
-        fail(error, "Unknown enemy id: " + path + ".id is \"" + id + "\" (must be zako_dummy, zako_straight or boss_dummy)");
+        fail(error, "Unknown enemy id: " + path + ".id is \"" + id + "\" (must be zako_dummy, zako_straight, zako_sway, zako_turret or boss_dummy)");
         return std::nullopt;
     }
 

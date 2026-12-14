@@ -1,0 +1,38 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/zako_sway.json",
+  "frames": 640,
+  "capture": [
+    119,
+    120,
+    214,
+    215,
+    245,
+    246,
+    254,
+    299,
+    300,
+    344,
+    365,
+    366,
+    389,
+    434,
+    444,
+    445,
+    485,
+    486,
+    617,
+    618
+  ],
+  "show_hitboxes": true,
+  "shot_stage": 1,
+  "input": [
+    {
+      "from": 230,
+      "to": 236,
+      "hold": [
+        "right"
+      ]
+    }
+  ]
+}

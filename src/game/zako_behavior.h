@@ -28,7 +28,7 @@ struct ZakoShot {
 void move_zakos(const EnemiesParams& params, float dt, EnemyPool<ZAKO_CAPACITY>& zakos);
 
 // 体が画面と重なっている雑魚の撃つ間隔を数え、種類ごとの挙動の関数が返した弾を、マスクの下端の中央から撃つ
-// （T21a の決定3・4）。満杯で撃てなかった弾の数を返す（デバッグ表示に足す。T17 の決定8）
+// （T21a の決定3・4）。挙動の関数には、弾が出る点から自機への向きを渡す（T21b の決定2）。満杯で撃てなかった弾の数を返す（デバッグ表示に足す。T17 の決定8）
 [[nodiscard]] int shoot_from_zakos(const EnemiesParams& params, Vector2 player_position, float dt,
                                    EnemyPool<ZAKO_CAPACITY>& zakos, BulletPool<ENEMY_BULLET_CAPACITY>& enemy_bullets);
 
