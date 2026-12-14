@@ -42,6 +42,7 @@
 > - 2026-12-11: T21 の着手前に決めることを人が決めた（下の「T21 の着手前に決めたこと」）。雑魚は乱数を使わないことにしたので、T13 を T22 の直前に動かした。行数の見込みから、T21 を T21a（仕組みと雑魚A）と T21b（雑魚B・C と本番のウェーブ定義）に分けた。`zako_dummy` は消さずに、テスト用のウェーブ定義からだけ使うことにした
 > - 2026-12-11: T21a の着手前に決めることと受け入れ基準を人が採用した（下の「T21a 雑魚の仕組みと雑魚A」）。雑魚A の ID を `zako_straight` にした
 > - 2026-12-14: T21b の着手前に決めることと受け入れ基準を人が採用した（下の「T21b 雑魚B・C と本番のウェーブ定義」）。雑魚B を `zako_sway`、雑魚C を `zako_turret` にした。撃つ関数に自機の位置ではなく狙う向きを渡すことにした（T21a の決定3 の形を変えた）。`params.cpp` の読み取りの道具を `json_reader` に分けることにした
+> - 2026-12-14: T26 の着手前に決めることを人が決めた（下の「T26 デバッグ機能の残り（無敵、ステージスキップ）」）。無敵は復活したあとの無敵と同じく当たり判定を調べない形にし、ステージスキップは「次のウェーブ」「次のステージ」「ボスへ」の3つにした。台本に省けないキー `invincible` と `skip` を足すことにした。AGENT.md に、デバッグ機能の切り替えをフレームの最初に渡す一文を足すことにした。関数の形と T26 の受け入れ基準を人が採用した。レビューの指摘を受けて、スキップを頼んだあとの `update()` の中で行うことと、デバッグの無敵を `reset` と `continue_play` で変えないこと、ゲームオーバーになった回と Pause へ移った回に頼んだスキップを警告を出して捨てること、頼んだスキップが待っている間はボタンを押せないことを足した（人が決めた）
 
 ## 進め方
 
@@ -525,7 +526,7 @@ T11 の前に、GitHub の公開リポジトリを作る（GitHub Pages は無�
 | T18b | 弱点 `$` とアイテム `P`（`$` からアイテムを出す、落ちる、取ると段階が上がる、やられると段階が下がる、CONTINUE で段階を保つ） | 決定した（下の「T18 の着手前に決めたこと」） |
 | T21a | 雑魚の仕組みと雑魚A（雑魚の種類の区別と状態、雑魚が撃つ仕組み、雑魚を動かす処理と撃つ処理を `game.cpp` から分ける、雑魚A） | 決定した（下の「T21 の着手前に決めたこと」と「T21a 雑魚の仕組みと雑魚A」） |
 | T21b | 雑魚B・C と本番のウェーブ定義 | 決定した（下の「T21 の着手前に決めたこと」と「T21b 雑魚B・C と本番のウェーブ定義」） |
-| T26 | デバッグ機能の残り（無敵、ステージスキップ） | — |
+| T26 | デバッグ機能の残り（無敵、ステージスキップ） | 決定した（下の「T26 デバッグ機能の残り（無敵、ステージスキップ）」） |
 | T13 | 自前の乱数の生成器（T22 でも使わないと決まったら、そのときにもう一度後ろへ動かす） | 生成器の種類。シードは `params.json` の `random.seed` に置く（T12 で決めた） |
 | T22 | ボス（体のテキストは、T15c の生成ツールで作った Quine。仮の形を本物の形に差し替える） | ボスの動き、攻撃の種類と順番、マスクの絵（同上。ADR 0009 により、`#` のマスが十分にあり、7文字以上の横の並びが十分にある形にする） |
 | T25 | 音（BGM 1曲、SE 3種類、消音） | 使う素材と、その出典・ライセンス |
@@ -2801,6 +2802,155 @@ T15c は、行数の見込み（約720行。書く前の見積もり）が AGENT
 | 15 | 文書の直し：design.md §5 の `params.json` のキーの表の `enemies.zako_sway.*`（キーをまたぐ検査を含む）と `enemies.zako_turret.*` の行 | AI：直した箇所を貼る。人：読んで、採用するかを決める |
 
 **見込みの行数**：新しく書くのは約 300 行（書く前の見積もり。移すだけの読み取りの道具の約 230 行、ウェーブ定義と台本は別）。`params.cpp` は約 330 行になる見込み
+
+### T26 デバッグ機能の残り（無敵、ステージスキップ）
+
+**目的**：ボス（T22）の調整の前に、AGENT.md の「デバッグ機能」のうち残っている無敵とステージスキップを足す。どちらも `#ifdef DEBUG` で囲み、Release には入れない。
+
+（2026-12-14。AI が案を出し、人が決めた）
+
+1. 範囲と分割
+   - **決定**：無敵とステージスキップの2つだけを入れる。分けない（見込みは約 150〜250 行。台本は別）
+   - 入れないもの：弾を1万発出す方法（requirements.md §3 で「計測するタスクで決める」としている）。ボスの調整用の機能（T22）
+2. 無敵で無効にするもの
+   - **決定**：復活したあとの無敵（T17 の決定6）と同じく、自機の当たり判定（敵弾と敵の体）を調べない。敵弾は消えずにすり抜ける。アイテム `P` は今までどおり取れる
+   - 復活したあとの無敵の残りは、デバッグの無敵の間も今までどおり減る
+3. 見た目
+   - **決定**：自機を点滅させない（復活したあとの無敵と見分けるため。ボスの調整中に自機が見えるようにするため）。オンかどうかは、デバッグ表示のチェックボックスでわかる
+4. 無敵が続く間
+   - **決定**：当たり判定の表示（T16 の決定12）と同じく `main.cpp` に持ち、チェックを外すまで続く。プレイをまたいでも（CONTINUE、タイトルへ戻る、新しく START）保つ。起動したときはオフ。チェックボックスは、どの画面でも切り替えられる
+   - **決定**：`Game` が持つデバッグの無敵の値は、`set_invincible_for_debug` だけが変える。`reset` と `continue_play` では変えない（1フレームに `update()` が2回回り、1回目で START を選んで `reset` が呼ばれても、2回目の `update()` で無敵が切れないようにするため。レビューの指摘を受けて、人が決めた）
+5. `update()` への渡し方
+   - **決定**：`Game` に、無敵を入れる関数を足す（形は決定12）。`main.cpp` がフレームの最初、`update()` の前に入れる。`InputState` と `Params` には入れない
+   - **決定**：AGENT.md の「構造」の「入力はフレームの最初に読んで渡す」の下に、「デバッグ機能の切り替え（無敵、ステージスキップ）も、入力と同じく、フレームの最初に `update()` の外から渡す（T26）」を足す。台本の `shot_stage`（T18 の決定13）も同じ渡し方をしている
+6. ステージスキップのボタン
+   - **決定**：「次のウェーブ」「次のステージ」「ボスへ」の3つ。ボスの調整には「ボスへ」の1回で届く
+7. スキップで消すものと残すもの
+   - **決定**：雑魚、ボス、敵弾、アイテム `P` を消す（飛んだ先のウェーブを、何もない画面から見るため）。自機の位置、残機、ショットの段階、自機の弾、復活したあとの無敵の残りは残す
+   - **決定**：「STAGE n」を出すのは「次のステージ」だけ（ふつうのステージの区切りと同じく「STAGE n」から始め、表示し終えたらウェーブ1 を置く）。「次のウェーブ」と「ボスへ」は、表示を出さずに、飛んだ先のウェーブの敵をすぐ置く
+   - 飛んだ先のウェーブは、ふつうにウェーブを出したときと同じ状態で置く。置いた回の `update()` では動かず、その回から制限時間を数える（決定9）
+8. 境目と、先がないとき
+   - **決定**：
+     - 「次のウェーブ」：「STAGE n」の表示中に押すと、そのステージのウェーブ1 をすぐ置く。ステージの最後のウェーブで押すと、次のステージのウェーブ1 を、表示を出さずにすぐ置く
+     - 「次のステージ」：最後のステージでは押せない
+     - ボスのウェーブ、ALL CLEAR、Finished の間は、3つとも押せない（ALL CLEAR とリザルトは、無敵でボスを倒して確かめる）
+   - 押せないときは、ボタンを無効（灰色）にする
+9. 使える画面と、反映の時期
+   - **決定**：スキップのボタンは Game の画面でだけ押せる（Pause、GameOver、Title、Result では押せない）
+   - **決定**：押したら、次のフレームの最初（`update()` の前）に、飛び先を `Game` に頼む（当たり判定の表示の切り替えと同じく、デバッグ表示は描画の中で描くため）
+   - **決定**：飛ぶのは、頼んだあとの最初の `Game::update()` の中で、ふつうにウェーブを出すのと同じ点（`StageProgress::update` を呼ぶところ）。その回は `StageProgress::update` を呼ばずに、アイテムを消して `StageProgress::skip` を呼ぶ。こうすると、飛んだ先の置き方と制限時間の数え方が、ふつうにウェーブを出したときと同じになる（`update()` の前に飛ぶと、置いた回の `update()` で雑魚が1回動き、制限時間も1回先に進むため。レビューの指摘を受けて、人が決めた）
+     - 飛ぶ回の `update()` の、それより前の処理（自機の当たり判定など）はふつうに行う。まだ消えていない敵弾に当たることがあるが、ふつうのステージの区切りと同じ扱いにする
+     - 頼んだ飛び先は `Game` が覚えておく。`reset` と `continue_play` では捨てる
+     - 頼んだあとの回に Pause へ移って `Game::update()` が回らなかったら、頼んだ飛び先を捨てて、`LOG_WARNING` で `DEBUG: skip to ... canceled (paused)` を出す（`SceneManager` が Pause へ移るときに `Game::cancel_skip_for_debug` を呼ぶ）。ヘッドレス版は1フレームに `update()` をちょうど1回回すので、頼んだスキップは「飛ぶ」「ゲームオーバーで捨てる」「Pause で捨てる」のどれかになり、どれもログに出る。台本の終わりに頼みが残ることはない（レビューの指摘を受けて、人が決めた）
+     - 窓のある版で `update()` が0回のフレームでは、頼みは次のフレームまで残る（その間に画面は変わらない）
+     - 頼んだ飛び先が待っている間は、`Game::can_skip_for_debug` が false を返す。ボタンは灰色になり、2回目は頼めない（1フレームに2つのボタンを押したときに、1回目の頼みが黙って上書きされないようにするため。ヘッドレス版では、`skip` のフレームが小さい順で同じフレームを書けないので起きない。レビューの指摘を受けて、人が決めた）
+     - 飛ぶ回の `update()` でゲームオーバーになると、その回は自機の当たり判定のところで終わり（T19 の決定6）、飛ぶ点まで進まない。そのときは、頼んだ飛び先を捨てて、`LOG_WARNING` で `DEBUG: skip to ... canceled (game over)` を出す。ヘッドレス版でも失敗にはしない（基準4〜6 は PNG とログで判定するので、飛ばなければ `DEBUG: skip to stage` のログが出ず、警告も出るので見落とさない。レビューの指摘を受けて、人が決めた）
+10. 台本
+    - **決定**：台本に2つのキーを足す。どちらも省けない（ADR 0010 の決定3 と T16d の決まりに合わせる。人が決めた）。今ある 20 の台本に `"invincible": false` と `"skip": []` を書き足す
+      - `invincible`：真偽値。最初のフレームの前に入れ、台本の終わりまで変えない
+      - `skip`：`{ "frame": 整数, "to": "next_wave" | "next_stage" | "boss" }` の配列。そのフレームの `update()` の前に頼む（飛ぶのは、その `update()` の中。決定9）。`frame` は 0 以上 `frames` − 1 以下で、配列の中で小さい順に並び、同じフレームを2回書けない
+    - **決定**：型が違う、範囲の外、知らない `to`、並びが小さい順でない、のどれかなら、台本を読むときの失敗にする（理由をキーの名前と一緒にログに出し、終了コード 1）
+    - **決定**：書いたフレームで飛べないとき（Game の画面でない、決定8 で押せないとき）は、理由をログに出して、そこで終了コード 1 で終わる（台本を読むときにはわからず、そのフレームで初めてわかるため）
+11. 確かめ方とログ
+    - **決定**：Release の実行ファイル（デスクトップと Web 版の `.wasm`）を `strings` で調べ、ボタンとログの文字列（`Invincible`、`Next wave`、`Next stage`、`Boss`、`DEBUG: skip`）がないことを受け入れ基準に入れる。`Boss` はほかの文字列にも含まれうるので、`strings` の結果の行がちょうど `Boss` かで見る
+    - **決定**：実際に飛んだときに（頼んだときではなく。決定9）、`DEBUG: skip to stage n wave m`（「次のステージ」では `DEBUG: skip to stage n title`）を、無敵を切り替えたら `DEBUG: invincible on`／`off` をログに出す（`LOG_INFO`）
+12. 関数の形（受け入れ基準と一緒に、人が採用した）
+    - `main.cpp` は今 494 行なので、足す行が少ない形にする。`main.cpp` に足すのは数行で、500 行以内に収める見込み。超えそうなら、実装の前に分け方の案を出す
+    - `src/debug/debug_overlay.h`（`#ifdef DEBUG` の中）
+
+      ```cpp
+      // ステージスキップの飛び先（tasks.md T26 の決定6）
+      enum class SkipTarget { NextWave, NextStage, Boss };
+
+      // デバッグ表示で切り替える設定と、押されたボタン（tasks.md T26 の決定4・9）。main.cpp が持つ
+      struct DebugControls {
+          bool show_hitboxes = false;      // 当たり判定の表示（T16 の決定12。今の main.cpp の show_hitboxes を移す）
+          bool invincible = false;         // 無敵（決定2〜4）
+          std::optional<SkipTarget> skip;  // 押されたボタン。次のフレームの最初に使って空に戻す
+      };
+
+      // ObjectCounts に足す：ボタンを押せるか（決定8・9。押せる画面かどうかも含めて SceneManager が書く）
+      bool can_skip_next_wave = false;
+      bool can_skip_next_stage = false;
+      bool can_skip_boss = false;
+
+      // 今の draw_overlay の bool& show_hitboxes を DebugControls& controls に変える
+      void draw_overlay(const char* reload_status, const char* scene, const ObjectCounts& counts, DebugControls& controls);
+      ```
+
+    - `src/game/stage_progress.h`（`#ifdef DEBUG` の中）
+
+      ```cpp
+      // target へ飛べるか（決定8）
+      [[nodiscard]] bool can_skip(debug::SkipTarget target) const;
+      // target へ飛ぶ（決定7〜9）。雑魚、ボス、敵弾を消す。Game::update の中で、update の代わりに呼ぶ。
+      // 飛べるときだけ呼ぶ（飛べないのに呼んだらバグ）
+      void skip(debug::SkipTarget target, const Params& params, EnemyPool<ZAKO_CAPACITY>& zakos,
+                EnemyPool<BOSS_CAPACITY>& bosses, BulletPool<ENEMY_BULLET_CAPACITY>& enemy_bullets);
+      ```
+
+    - `src/game/game.h`（`#ifdef DEBUG` の中）
+
+      ```cpp
+      void set_invincible_for_debug(bool invincible);                       // 決定2・5
+      // 頼んだ飛び先が待っていなければ StageProgress::can_skip を返す。待っている間は false（決定9）
+      [[nodiscard]] bool can_skip_for_debug(debug::SkipTarget target) const;
+      // 飛び先を覚え、次の update() の中で、StageProgress::update の代わりにアイテムを消して StageProgress::skip を
+      // 呼ぶ（決定9）。can_skip_for_debug が true のときだけ呼ぶ。覚えた飛び先は reset と continue_play で捨てる。
+      // 飛ぶ前にゲームオーバーになった回は、捨てて警告を出す
+      void request_skip_for_debug(debug::SkipTarget target);
+      // 頼んだ飛び先があれば捨てて、LOG_WARNING で「DEBUG: skip to ... canceled (<reason>)」を出す（決定9）。
+      // SceneManager が Pause へ移るときに呼ぶ。頼んだ飛び先がなければ何もしない
+      void cancel_skip_for_debug(const char* reason);
+      ```
+
+    - `src/game/scene_manager.h`（`#ifdef DEBUG` の中）
+
+      ```cpp
+      // controls の無敵を入れ、skip があれば Game に頼んで空に戻す（決定5・9）。飛べないとき（Game の画面でない、決定8）は、
+      // 理由をログに出して飛ばずに空に戻し、false を返す（ヘッドレス版は false で終了コード 1。決定10）
+      [[nodiscard]] bool apply_debug_controls(debug::DebugControls& controls, const Params& params);
+      // デバッグ表示に出す数（今の Game::object_counts に、ボタンを押せるかを足したもの。main.cpp はこちらを呼ぶ）
+      [[nodiscard]] debug::ObjectCounts object_counts(const Params& params) const;
+      ```
+
+    - `src/debug/scene_script.h`：`SceneScript` に `bool invincible` と `std::vector<SceneSkip> skips`（`struct SceneSkip { int frame; SkipTarget to; };`）を足す
+    - `src/debug/scene_runner.h`：1フレームの関数を `using SceneFrameFunc = bool (*)(const InputState& input, const DebugControls& controls);` に変える。`run_scene` が、台本からそのフレームの `DebugControls`（`show_hitboxes`、`invincible`、`skip`）を作って渡し、false が返ったら、そこで false を返す
+13. 台本の作り
+    - **決定**：スキップの台本は、テスト用のウェーブ定義 `tests/scenes/waves/dummy_stages.json`（ステージごとに 2・3・4 ウェーブ、最後はボス）を使う。本番のウェーブ定義は、遊んで直すと変わるため
+    - 飛べないときの台本（決定10）と、台本の書き間違いの確かめには、一時的な台本を使い、コミットしない（T21b の基準9 の `params.json` と同じ）
+
+**作業**
+
+- `src/debug/debug_overlay.h`、`.cpp`：`SkipTarget`、`DebugControls`、`ObjectCounts` の3つの値、チェックボックスと3つのボタン（決定12）。`src/debug/debug_overlay_headless.cpp`：形の変更に合わせる
+- `src/game/stage_progress.h`、`.cpp`：`can_skip`、`skip`（決定7・8・12）
+- `src/game/game.h`、`.cpp`：`set_invincible_for_debug`、`can_skip_for_debug`、`request_skip_for_debug`、`cancel_skip_for_debug`。無敵の間は当たり判定を調べない（決定2）。頼まれた飛び先を `update()` の中で行う（決定9）
+- `src/game/scene_manager.h`、`.cpp`：`apply_debug_controls`、`object_counts`、Pause へ移るときの `cancel_skip_for_debug`（決定9・12）
+- `src/debug/scene_script.h`、`.cpp`：台本の `invincible` と `skip`（決定10）
+- `src/debug/scene_runner.h`、`.cpp`：1フレームの関数の形（決定12）
+- `src/main.cpp`：`show_hitboxes` を `DebugControls` に置き換え、フレームの最初に `apply_debug_controls` を呼ぶ
+- `tests/scenes/`：今の 20 の台本に `"invincible": false` と `"skip": []` を足す。無敵とスキップの台本を足す
+- `docs/AGENT.md`：「構造」に決定5 の一文を足す。`docs/tasks.md`：T16d の台本のキーの説明に `invincible` と `skip` を書き足す
+
+**受け入れ基準**（人が採用した）
+
+| # | 基準 | 確かめ方 |
+| --- | --- | --- |
+| 1 | 7つのビルド（Debug、RelWithDebInfo、Release、ヘッドレス版、Web 版3構成）が通り、自分のコードの警告は 0、ソースの検査は違反なし、500 行を超えるファイルがない（`main.cpp` を含む） | AI：ビルドのログ、`wc -l` |
+| 2 | 今の 20 の台本（`"invincible": false`、`"skip": []` を足したもの）の PNG が、T26 の前（`fcc60a7`）の版で撮ったものと1バイトも違わない。ログの `STAGE:`・`SCENE:` などの行も同じ | AI（判定）：前の版で撮った PNG と `cmp`、ログの差分 |
+| 3 | `"invincible": true` の台本で、自機が敵弾と雑魚・ボスの体に重なってもやられない（ログに `Player hit` が出ない、残機が減らない）。敵弾は消えずに自機をすり抜ける。自機は点滅しない。`P` は取れる（ショットの段階が上がる） | AI（判定）：無敵の台本の PNG とログ |
+| 4 | 「次のウェーブ」で、(a)「STAGE n」の表示中なら、そのステージのウェーブ1 が置かれる。(b) ウェーブの途中なら、雑魚、ボス、敵弾、`P` が消え、次のウェーブが置かれる。(c) ステージの最後のウェーブなら、次のステージのウェーブ1 が「STAGE n」を出さずに置かれる。どれも、置かれた雑魚は飛んだ回には動かず（ふつうに置いたときと同じ）、自機の位置、残機、ショットの段階、自機の弾は変わらず、ログに `DEBUG: skip to stage n wave m` が出る | AI（判定）：スキップの台本の PNG（飛ぶ前と飛んだあとのフレーム）とログ |
+| 5 | 「次のステージ」で、雑魚、ボス、敵弾、`P` が消え、次のステージの「STAGE n」が出て、`progress.stage_title_time` のあとにウェーブ1 が置かれる。ログに `DEBUG: skip to stage n title` が出る | AI（判定）：同じ |
+| 6 | 「ボスへ」で、ステージ1 から、最後のステージのボスのウェーブがすぐ置かれる（「STAGE n」を出さない）。雑魚、敵弾、`P` が消える | AI（判定）：同じ |
+| 7 | 台本の `skip` を飛べないフレームに書くと、理由をログに出して、そこで終了コード 1 で終わる。次の4つで確かめる：ボスのウェーブ中の `next_wave`、最後のステージの `next_stage`、タイトルの画面での `boss`、Pause の画面での `next_wave` | AI（判定）：一時的な台本（コミットしない）の終了コードとログ |
+| 8 | 台本の `invincible` と `skip` がない、型が違う、`frame` が範囲の外、知らない `to`、`frame` が小さい順でない（同じフレームを含む）のどれかなら、台本を読むときに、キーの名前を含む理由をログに出して終了コード 1 で終わる | AI（判定）：一時的な台本（コミットしない）の終了コードとログ |
+| 9 | Debug で、デバッグ表示に無敵のチェックボックスと3つのボタンが出る。ボタンは、決定8・9 で押せないとき（ボスのウェーブ、ALL CLEAR、最後のステージの「次のステージ」、Pause・GameOver・Title・Result の画面）に灰色になり、押しても何も起きない。押せるときは、基準4〜6 と同じに飛ぶ。無敵は、CONTINUE、タイトルへ戻る、新しく START を経ても、チェックを外すまで続く。無敵のまま本番のボスまで通し、ボスを倒して ALL CLEAR とリザルトへ進める。その間、`Alloc/frame` と `Alloc violations` が 0 のまま | 人：Debug の画面（手順は検証ログに書く） |
+| 10 | Release の実行ファイル（デスクトップと Web 版の `.wasm`）を `strings` で調べると、`Invincible`、`Next wave`、`Next stage`、`DEBUG: skip` を含む行と、ちょうど `Boss` の行がない（Debug の実行ファイルにはあることも確かめ、調べ方が正しいことを示す） | AI（判定）：`strings` と `grep` の結果 |
+| 11 | すべての台本が終了コード 0 で終わり、2回動かすと PNG が1バイトも違わない | AI（判定）：`cmp` と終了コード |
+| 12 | push したあと、`headless.yml`、Web 版、Windows 版の CI が成功する | 人：CI を見る |
+| 13 | 文書の直し：AGENT.md の「構造」の一文（決定5）、tasks.md の T16d の台本のキーの説明 | AI：直した箇所を貼る。人：読んで、採用するかを決める |
+
+**見込みの行数**：新しく書くのは約 200〜250 行（書く前の見積もり。台本は別）。`main.cpp` は約 499 行、`scene_script.cpp` は約 380 行、`scene_manager.cpp` は約 300 行になる見込み
 
 ## 完成のあとのタスク
 
