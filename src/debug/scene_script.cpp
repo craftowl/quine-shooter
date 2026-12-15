@@ -102,6 +102,55 @@ bool read_hold(const json& hold, const std::string& path, InputState& keys, std:
     return true;
 }
 
+// skip の並び（tasks.md T26 の決定10）を読む。frame は 0 以上 last_frame 以下で、小さい順に並び、同じフレームはない
+bool read_skips(const json& skip, int last_frame, std::vector<SceneSkip>& skips, std::string& error) {
+    if (!skip.is_array()) {
+        fail(error, "Not an array: skip");
+        return false;
+    }
+    for (std::size_t i = 0; i < skip.size(); ++i) {
+        const json& item = skip[i];
+        const std::string path = "skip[" + std::to_string(i) + "]";
+        if (!item.is_object()) {
+            fail(error, "Not an object: " + path);
+            return false;
+        }
+        warn_unknown_keys(item, path + ".", {"frame", "to"});
+        const json* frame = find_key(item, "frame", path + ".frame", error);
+        if (frame == nullptr) {
+            return false;
+        }
+        const std::optional<int> frame_number = read_int(*frame, path + ".frame", 0, last_frame, error);
+        if (!frame_number.has_value()) {
+            return false;
+        }
+        if (!skips.empty() && *frame_number <= skips.back().frame) {
+            fail(error, "Not in ascending order without duplicates: " + path + ".frame");
+            return false;
+        }
+        const json* to = find_key(item, "to", path + ".to", error);
+        if (to == nullptr) {
+            return false;
+        }
+        if (!to->is_string()) {
+            fail(error, "Not a string: " + path + ".to");
+            return false;
+        }
+        const std::string target = to->get<std::string>();
+        SceneSkip entry{*frame_number, SkipTarget::NextWave};
+        if (target == "next_stage") {
+            entry.to = SkipTarget::NextStage;
+        } else if (target == "boss") {
+            entry.to = SkipTarget::Boss;
+        } else if (target != "next_wave") {
+            fail(error, "Unknown skip target: " + path + ".to is \"" + target + "\" (must be next_wave, next_stage or boss)");
+            return false;
+        }
+        skips.push_back(entry);
+    }
+    return true;
+}
+
 }  // namespace
 
 InputState SceneScript::input_at(int frame) const {
@@ -132,7 +181,8 @@ std::optional<SceneScript> parse_scene_script(const char* text, std::string& err
         fail(error, "The top level is not an object");
         return std::nullopt;
     }
-    warn_unknown_keys(root, "", {"start", "waves", "frames", "capture", "show_hitboxes", "shot_stage", "input"});
+    warn_unknown_keys(root, "",
+                      {"start", "waves", "frames", "capture", "show_hitboxes", "shot_stage", "invincible", "skip", "input"});
 
     SceneScript script;
     // 最初の画面（tasks.md T19 の決定9）。"title" か "game"
@@ -214,6 +264,21 @@ std::optional<SceneScript> parse_scene_script(const char* text, std::string& err
         return std::nullopt;
     }
     script.shot_stage = *stage;
+
+    // デバッグの無敵とステージスキップ（tasks.md T26 の決定10）。どちらも省けない
+    const json* invincible = find_key(root, "invincible", "invincible", error);
+    if (invincible == nullptr) {
+        return std::nullopt;
+    }
+    if (!invincible->is_boolean()) {
+        fail(error, "Not a boolean: invincible");
+        return std::nullopt;
+    }
+    script.invincible = invincible->get<bool>();
+    const json* skip = find_key(root, "skip", "skip", error);
+    if (skip == nullptr || !read_skips(*skip, last_frame, script.skips, error)) {
+        return std::nullopt;
+    }
 
     // 押しているキーの範囲。0 ≤ from ≤ to ≤ frames - 1
     const json* input = find_key(root, "input", "input", error);

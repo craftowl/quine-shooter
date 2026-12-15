@@ -120,6 +120,9 @@ void Game::reset(const Params& params) {
     item_pickup_radius_ = params.item.pickup_radius;
     TraceLog(LOG_INFO, "GAME: Reset, lives %d", lives_);
     progress_.reset();
+#ifdef DEBUG
+    skip_request_.reset();  // 頼まれた飛び先は捨てる。デバッグの無敵は変えない（tasks.md T26 の決定4・9）
+#endif
 }
 
 bool Game::is_game_over() const {
@@ -136,6 +139,9 @@ void Game::continue_play(const Params& params, float dt) {
     game_over_ = false;
     TraceLog(LOG_INFO, "GAME: Continue, lives reset to %d", lives_);
     respawn_player(params, dt);
+#ifdef DEBUG
+    skip_request_.reset();  // 頼まれた飛び先は捨てる。デバッグの無敵は変えない（tasks.md T26 の決定4・9）
+#endif
 }
 
 void Game::place_player_at_start(const Params& params) {
@@ -324,11 +330,18 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     enemy_bullets_.move(dt);
     if (invincible_updates_ > 0) {
         --invincible_updates_;
+#ifdef DEBUG
+    } else if (invincible_for_debug_) {
+        // デバッグの無敵の間も調べない（tasks.md T26 の決定2）
+#endif
     } else if (const PlayerHit hit = find_player_hit(player_displacement, dt); hit != PlayerHit::None) {
         defeat_player(hit, params, dt);
         // ゲームオーバーなら、この update() の残り（敵弾を消す、置き直す、撃つ）を飛ばし、当たった瞬間のまま止める
-        // （T19 の決定6）
+        // （T19 の決定6）。頼まれた飛び先は、飛ぶ点まで進まないので捨てる（T26 の決定9）
         if (game_over_) {
+#ifdef DEBUG
+            cancel_skip_for_debug("game over");
+#endif
             return;
         }
     }
@@ -338,7 +351,18 @@ void Game::update(const InputState& input, const Params& params, float dt) {
 
     // ステージの進行（T20 の決定3〜5）。ウェーブを出すこと、区切りとクリアで敵と敵弾を消すことは、自機の当たり判定の
     // あとに行う（決定5）
+#ifdef DEBUG
+    if (skip_request_.has_value()) {
+        // 頼まれた飛び先へ、ふつうにウェーブを出すのと同じ点で飛ぶ。アイテムもここで消す（tasks.md T26 の決定7・9）
+        items_.clear();
+        progress_.skip(*skip_request_, params, zakos_, bosses_, enemy_bullets_);
+        skip_request_.reset();
+    } else {
+        progress_.update(params, dt, zakos_, bosses_, enemy_bullets_);
+    }
+#else
     progress_.update(params, dt, zakos_, bosses_, enemy_bullets_);
+#endif
     // アイテムを取る（tasks.md T18 の決定5・8）。撃つより前に取るので、取ったこの回に撃つ弾から新しい段階の並びになる。
     // やられて開始位置に戻ったときは、戻った位置で取る。無敵の間も取れる。上限なら段階は変えない（点は T23）
     const int taken = items_.take_within(player_.position, params.item.pickup_radius);
@@ -414,46 +438,5 @@ void Game::draw_enemy(const render::TextRenderer& text, const Enemy& enemy) cons
         }
     }
 }
-
-#ifdef DEBUG
-debug::ObjectCounts Game::object_counts(const Params& params) const {
-    debug::ObjectCounts counts{.player_bullets = player_bullets_.count(),
-                               .player_bullet_capacity = player_bullets_.capacity(),
-                               .player_bullets_dropped = shot_.dropped(),
-                               .shot_stage = static_cast<std::size_t>(shot_.stage()) + 1,
-                               .shot_stage_count = params.shot.stage_count,
-                               .zako = zakos_.count(),
-                               .zako_capacity = zakos_.capacity(),
-                               .boss = bosses_.count(),
-                               .boss_capacity = bosses_.capacity(),
-                               .boss_hp = bosses_.count() > 0 ? bosses_.enemies()[0].hp : 0,
-                               .boss_max_hp = bosses_.count() > 0 ? bosses_.enemies()[0].max_hp : 0,
-                               .enemy_bullets = enemy_bullets_.count(),
-                               .enemy_bullet_capacity = enemy_bullets_.capacity(),
-                               .enemy_bullets_dropped = enemy_bullets_dropped_,
-                               .items = items_.count(),
-                               .item_capacity = items_.capacity(),
-                               .items_dropped = items_dropped_,
-                               .lives = lives_};
-    // ステージの進行（tasks.md T20 の決定11）
-    progress_.fill_counts(counts);
-    return counts;
-}
-
-debug::HitboxView Game::hitbox_view() const {
-    return {.zakos = zakos_.enemies(),
-            .bosses = bosses_.enemies(),
-            .player_bullets = player_bullets_.bullets(),
-            .enemy_bullets = enemy_bullets_.bullets(),
-            .player_position = player_.position,
-            .player_hitbox_radius = player_hitbox_radius_,
-            .items = items_.items(),
-            .item_pickup_radius = item_pickup_radius_};
-}
-
-void Game::set_shot_stage_for_debug(int stage) {
-    shot_.set_stage_for_debug(stage);
-}
-#endif
 
 }  // namespace stg

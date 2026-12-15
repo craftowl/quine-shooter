@@ -315,7 +315,7 @@ WaveData waves;  // ウェーブ定義（tasks.md T20）。起動時に読む。
 SceneManager scenes;  // 画面とゲームの状態（tasks.md T19）
 #ifdef DEBUG
 debug::ParamsReloader params_reloader;
-bool show_hitboxes = false;  // 当たり判定の表示（tasks.md T16 の決定12）。デバッグ表示のチェックボックスで切り替える
+debug::DebugControls debug_controls;  // 当たり判定の表示、無敵、スキップ（tasks.md T16 の決定12、T26 の決定4・9）
 #endif
 
 void render() {
@@ -326,7 +326,7 @@ void render() {
 #ifdef DEBUG
     // 当たり判定の表示は、文字の上に、480×640 の座標で重ねる。hitbox_view() は取っておかず、すぐ渡す。
     // ゲームを描く画面でだけ出す（tasks.md T19 の決定8）
-    if (show_hitboxes && scenes.shows_game()) {
+    if (debug_controls.show_hitboxes && scenes.shows_game()) {
         debug::draw_hitboxes(scenes.game().hitbox_view());
     }
 #endif
@@ -334,10 +334,10 @@ void render() {
 #ifdef DEBUG
     // チェックボックスで切り替えた表示は、次のフレームから変わる
     if constexpr (HOT_RELOAD_AVAILABLE) {
-        debug::draw_overlay(params_reloader.last_status(), scene_name(scenes.scene()),
-                            scenes.game().object_counts(params), show_hitboxes);
+        debug::draw_overlay(params_reloader.last_status(), scene_name(scenes.scene()), scenes.object_counts(params),
+                            debug_controls);
     } else {
-        debug::draw_overlay("", scene_name(scenes.scene()), scenes.game().object_counts(params), show_hitboxes);
+        debug::draw_overlay("", scene_name(scenes.scene()), scenes.object_counts(params), debug_controls);
     }
 #endif
     EndDrawing();
@@ -352,6 +352,8 @@ void frame() {
     if constexpr (HOT_RELOAD_AVAILABLE) {
         [[maybe_unused]] const debug::ReloadResult reload_result = params_reloader.poll(params);
     }
+    // デバッグ機能の切り替えも、入力と同じくフレームの最初に渡す（tasks.md T26 の決定5・9）。飛べなくても続ける
+    [[maybe_unused]] const bool applied = scenes.apply_debug_controls(debug_controls, params);
 #endif
     // 入力はフレームの最初に1回読み、このフレームのすべての update() に渡す（design.md §1）
     const InputState input = read_input();
@@ -380,12 +382,16 @@ void error_frame() {
 std::optional<debug::SceneRun> scene_run;
 
 // ヘッドレス版の1フレーム（debug::SceneFrameFunc）。時間を使わず、update() をちょうど1回回して、いつもの render() で描く。
-// 普通の版では使わない（if constexpr で捨てられる）
-[[maybe_unused]] void scene_frame(const InputState& input, bool hitboxes) {
+// 飛べないスキップなら false（tasks.md T26 の決定10）。普通の版では使わない（if constexpr で捨てられる）
+[[maybe_unused]] bool scene_frame(const InputState& input, const debug::DebugControls& controls) {
     debug::begin_frame_allocations();
-    show_hitboxes = hitboxes;
+    debug_controls = controls;
+    if (!scenes.apply_debug_controls(debug_controls, params)) {
+        return false;
+    }
     scenes.update(input, params, FIXED_DT);
     render();
+    return true;
 }
 #endif
 

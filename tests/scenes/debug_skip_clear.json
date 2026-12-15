@@ -1,0 +1,13 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/debug_skip_clear.json",
+  "frames": 260,
+  "capture": [229, 230, 259],
+  "show_hitboxes": true,
+  "shot_stage": 1,
+  "invincible": false,
+  "skip": [
+    { "frame": 230, "to": "next_wave" }
+  ],
+  "input": []
+}

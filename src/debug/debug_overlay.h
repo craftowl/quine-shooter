@@ -3,8 +3,32 @@
 #ifdef DEBUG
 
 #include <cstddef>
+#include <optional>
 
 namespace stg::debug {
+
+// ステージスキップの飛び先（tasks.md T26 の決定6）
+enum class SkipTarget { NextWave, NextStage, Boss };
+
+// 飛び先の名前（台本の skip の to と同じ。ログに使う）
+[[nodiscard]] constexpr const char* skip_target_name(SkipTarget target) {
+    switch (target) {
+    case SkipTarget::NextWave:
+        return "next_wave";
+    case SkipTarget::NextStage:
+        return "next_stage";
+    case SkipTarget::Boss:
+        return "boss";
+    }
+    return "unknown";
+}
+
+// デバッグ表示で切り替える設定と、押されたボタン（tasks.md T26 の決定4・9）。main.cpp が持つ
+struct DebugControls {
+    bool show_hitboxes = false;      // 当たり判定の表示（tasks.md T16 の決定12）
+    bool invincible = false;         // 無敵（T26 の決定2〜4）
+    std::optional<SkipTarget> skip;  // 押されたボタン。次のフレームの最初に使って空に戻す（T26 の決定9）
+};
 
 // デバッグ表示に出すオブジェクトの数（tasks.md T14 の決定11）。敵や敵弾は、作るタスクで足す
 struct ObjectCounts {
@@ -41,6 +65,10 @@ struct ObjectCounts {
     int phase_updates = 0;        // 段階に入ってから（Waves ではウェーブを出してから）の update() の回数
     int phase_limit_updates = 0;  // 次へ進む回数。制限がないときは 0
     std::size_t zakos_dropped = 0;  // 起動してから、満杯で置けなかった雑魚の累計（決定7）
+    // ステージスキップのボタンを押せるか（tasks.md T26 の決定8・9）。押せる画面かどうかも含めて SceneManager が書く
+    bool can_skip_next_wave = false;
+    bool can_skip_next_stage = false;
+    bool can_skip_boss = false;
 };
 
 // rlImGui を初期化する。InitWindow の後に1回呼ぶ
@@ -50,9 +78,10 @@ void init_overlay();
 void shutdown_overlay();
 
 // FPS、1フレームの時間、確保の回数、今の画面の名前、オブジェクトの数、調整値の最後の読み直しの結果（reload_status。空なら
-// 出さない）と、当たり判定の表示のチェックボックス（show_hitboxes を書き換える。tasks.md T16 の決定12）を ImGui で描く。
-// scene は今の画面の名前（scene_name の結果。tasks.md T19 の決定8）。render() の中、EndDrawing の前に呼ぶ
-void draw_overlay(const char* reload_status, const char* scene, const ObjectCounts& counts, bool& show_hitboxes);
+// 出さない）と、当たり判定の表示と無敵のチェックボックス、ステージスキップのボタンを ImGui で描く（controls を書き換える。
+// tasks.md T16 の決定12、T26 の決定4・6・8）。scene は今の画面の名前（scene_name の結果。tasks.md T19 の決定8）。
+// render() の中、EndDrawing の前に呼ぶ
+void draw_overlay(const char* reload_status, const char* scene, const ObjectCounts& counts, DebugControls& controls);
 
 }  // namespace stg::debug
 

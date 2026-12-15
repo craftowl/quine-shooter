@@ -21,10 +21,28 @@ constexpr std::size_t MAX_PATH_LENGTH = 1024;
 bool run_scene(const SceneScript& script, SceneFrameFunc frame, const char* out_dir, const char* scene_name) {
     TraceLog(LOG_INFO, "SCENE: Running %s (%d frames, %d captures, hitboxes %s)", scene_name, script.frames,
              static_cast<int>(script.captures.size()), script.show_hitboxes ? "on" : "off");
+    // 無敵とスキップは、使う台本でだけログに出す（今までの台本のログを変えない）
+    if (script.invincible || !script.skips.empty()) {
+        TraceLog(LOG_INFO, "SCENE: Invincible %s, %d skips", script.invincible ? "on" : "off",
+                 static_cast<int>(script.skips.size()));
+    }
     std::size_t next_capture = 0;
+    std::size_t next_skip = 0;
     std::array<char, MAX_PATH_LENGTH> path{};
+    DebugControls controls{.show_hitboxes = script.show_hitboxes, .invincible = script.invincible, .skip = std::nullopt};
     for (int index = 0; index < script.frames; ++index) {
-        frame(script.input_at(index), script.show_hitboxes);
+        // そのフレームの skip だけを入れる（tasks.md T26 の決定10）
+        controls.skip.reset();
+        if (next_skip < script.skips.size() && script.skips[next_skip].frame == index) {
+            controls.skip = script.skips[next_skip].to;
+            ++next_skip;
+        }
+        if (!frame(script.input_at(index), controls)) {
+            // false を返すのは、skip で飛べなかったときだけ（理由は SceneManager がログに出してある）
+            TraceLog(LOG_ERROR, "SCENE: Could not skip to %s at frame %d",
+                     controls.skip.has_value() ? skip_target_name(*controls.skip) : "-", index);
+            return false;
+        }
         if (next_capture >= script.captures.size() || script.captures[next_capture] != index) {
             continue;
         }

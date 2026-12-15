@@ -1,0 +1,11 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/debug_invincible.json",
+  "frames": 260,
+  "capture": [119, 127, 128, 140, 248, 249, 251, 259],
+  "show_hitboxes": true,
+  "shot_stage": 1,
+  "invincible": true,
+  "skip": [],
+  "input": []
+}

@@ -35,6 +35,12 @@ public:
 #ifdef DEBUG
     // デバッグ表示に出す値（決定11）を counts に書く
     void fill_counts(debug::ObjectCounts& counts) const;
+    // target へ飛べるか（tasks.md T26 の決定8）
+    [[nodiscard]] bool can_skip(debug::SkipTarget target) const;
+    // target へ飛ぶ（T26 の決定7〜9）。雑魚、ボス、敵弾を消す。Game::update の中で、update の代わりに呼ぶ。
+    // 飛べるときだけ呼ぶ（飛べないのに呼んだらバグ）
+    void skip(debug::SkipTarget target, const Params& params, EnemyPool<ZAKO_CAPACITY>& zakos,
+              EnemyPool<BOSS_CAPACITY>& bosses, BulletPool<ENEMY_BULLET_CAPACITY>& enemy_bullets);
 #endif
 
 private:

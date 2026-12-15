@@ -5,6 +5,8 @@
   "capture": [706, 707, 799],
   "show_hitboxes": true,
   "shot_stage": 1,
+  "invincible": false,
+  "skip": [],
   "input": [
     { "from": 0, "to": 2, "hold": ["right"] }
   ]

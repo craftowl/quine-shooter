@@ -35,6 +35,12 @@ public:
     [[nodiscard]] const Game& game() const;
     // 台本の shot_stage を入れる（tasks.md T18 の決定13）。stage は 0 から数え、段階の数より小さい。init のあとで呼ぶ
     void set_shot_stage_for_debug(int stage);
+    // controls の無敵を入れ、skip があれば Game に頼んで空に戻す（tasks.md T26 の決定5・9）。飛べないとき（Game の画面で
+    // ない、決定8）は、理由をログに出して飛ばずに空に戻し、false を返す（ヘッドレス版は false で終了コード 1。決定10）。
+    // フレームの最初、update() の前に呼ぶ
+    [[nodiscard]] bool apply_debug_controls(debug::DebugControls& controls, const Params& params);
+    // デバッグ表示に出す数（Game::object_counts に、ボタンを押せるかを足したもの。T26 の決定8・9）
+    [[nodiscard]] debug::ObjectCounts object_counts(const Params& params) const;
 #endif
 
 private:

@@ -157,6 +157,10 @@ void SceneManager::update_title(const InputState& pressed, const Params& params)
 void SceneManager::update_game(const InputState& input, const InputState& pressed, const Params& params, float dt) {
     // ポーズを押した update() では、ゲームを進めない（ポーズの画面は、押す前の状態。決定6）
     if (pressed.pause) {
+#ifdef DEBUG
+        // 頼まれた飛び先は、Game::update が回らないので捨てる（tasks.md T26 の決定9）
+        game_.cancel_skip_for_debug("paused");
+#endif
         change_scene(SceneId::Pause);
         return;
     }
@@ -265,6 +269,38 @@ const Game& SceneManager::game() const {
 
 void SceneManager::set_shot_stage_for_debug(int stage) {
     game_.set_shot_stage_for_debug(stage);
+}
+
+bool SceneManager::apply_debug_controls(debug::DebugControls& controls, [[maybe_unused]] const Params& params) {
+    // 無敵は、どの画面でも入れる（tasks.md T26 の決定4）
+    game_.set_invincible_for_debug(controls.invincible);
+    if (!controls.skip.has_value()) {
+        return true;
+    }
+    const debug::SkipTarget target = *controls.skip;
+    controls.skip.reset();
+    // スキップは Game の画面でだけ頼める（決定9）
+    if (scene_ != SceneId::Game) {
+        TraceLog(LOG_WARNING, "DEBUG: Cannot skip to %s on the %s scene", debug::skip_target_name(target),
+                 scene_name(scene_));
+        return false;
+    }
+    if (!game_.can_skip_for_debug(target)) {
+        TraceLog(LOG_WARNING, "DEBUG: Cannot skip to %s now (boss wave, all clear, last stage or already requested)",
+                 debug::skip_target_name(target));
+        return false;
+    }
+    game_.request_skip_for_debug(target);
+    return true;
+}
+
+debug::ObjectCounts SceneManager::object_counts(const Params& params) const {
+    debug::ObjectCounts counts = game_.object_counts(params);
+    const bool in_game = scene_ == SceneId::Game;
+    counts.can_skip_next_wave = in_game && game_.can_skip_for_debug(debug::SkipTarget::NextWave);
+    counts.can_skip_next_stage = in_game && game_.can_skip_for_debug(debug::SkipTarget::NextStage);
+    counts.can_skip_boss = in_game && game_.can_skip_for_debug(debug::SkipTarget::Boss);
+    return counts;
 }
 #endif
 

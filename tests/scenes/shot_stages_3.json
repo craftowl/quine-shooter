@@ -5,5 +5,7 @@
   "capture": [0, 1, 200],
   "show_hitboxes": true,
   "shot_stage": 3,
+  "invincible": false,
+  "skip": [],
   "input": []
 }

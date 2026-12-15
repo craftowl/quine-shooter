@@ -10,6 +10,18 @@
 #include "debug/allocation_counter.h"
 
 namespace stg::debug {
+namespace {
+
+// ステージスキップのボタン（tasks.md T26 の決定6・8）。押せないときは灰色にする。押したら controls.skip に入れる
+void skip_button(const char* label, bool enabled, SkipTarget target, DebugControls& controls) {
+    ImGui::BeginDisabled(!enabled);
+    if (ImGui::Button(label)) {
+        controls.skip = target;
+    }
+    ImGui::EndDisabled();
+}
+
+}  // namespace
 
 void init_overlay() {
     rlImGuiSetup(true);
@@ -21,7 +33,7 @@ void shutdown_overlay() {
     rlImGuiShutdown();
 }
 
-void draw_overlay(const char* reload_status, const char* scene, const ObjectCounts& counts, bool& show_hitboxes) {
+void draw_overlay(const char* reload_status, const char* scene, const ObjectCounts& counts, DebugControls& controls) {
     rlImGuiBegin();
     ImGui::SetNextWindowPos(ImVec2(8.0f, 8.0f), ImGuiCond_FirstUseEver);
     ImGui::Begin("Debug", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
@@ -67,7 +79,14 @@ void draw_overlay(const char* reload_status, const char* scene, const ObjectCoun
     ImGui::Text("Items dropped: %zu", counts.items_dropped);
     ImGui::Text("Lives: %d", counts.lives);
     // 当たり判定の表示（決定12）。初めは切っておく
-    ImGui::Checkbox("Show hitboxes", &show_hitboxes);
+    ImGui::Checkbox("Show hitboxes", &controls.show_hitboxes);
+    // 無敵とステージスキップ（tasks.md T26 の決定2〜9）。どちらも初めは切っておく
+    ImGui::Checkbox("Invincible", &controls.invincible);
+    skip_button("Next wave", counts.can_skip_next_wave, SkipTarget::NextWave, controls);
+    ImGui::SameLine();
+    skip_button("Next stage", counts.can_skip_next_stage, SkipTarget::NextStage, controls);
+    ImGui::SameLine();
+    skip_button("Boss", counts.can_skip_boss, SkipTarget::Boss, controls);
     // 調整値のホットリロードの最後の結果（tasks.md の T12）。失敗の理由は長いので、折り返す
     if (reload_status[0] != '\0') {
         ImGui::PushTextWrapPos(320.0f);

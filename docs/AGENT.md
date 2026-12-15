@@ -91,6 +91,7 @@
     - 乱数：`GetRandomValue()`、`rand()`、`srand()`、`std::random_device`、`<random>` の include
   - これらを使ってよいのは、`main.cpp`、`src/core/`、`src/debug/` だけ。メンバー関数の `time()` と `clock()`（`stage.time()` など）は対象外
   - 入力はフレームの最初に読んで渡す
+  - デバッグ機能の切り替え（無敵、ステージスキップ）も、入力と同じく、フレームの最初に `update()` の外から渡す（T26）
   - 乱数は自前の生成器を使い、シードはプレイのたびに同じ値にする（毎回同じ弾幕になり、覚えて攻略でき、検証でも同じ場面を再現できるため）。値は `data/params.json` の `random.seed` に置く（T12 で決めた）
 - プラットフォームで分ける `#if` は、`main.cpp` の先頭にある1つの `#if` の中だけに書く（[ADR 0004](decisions/0004-platforms.md)）。`#elif` と `#else` は同じ `#if` の一部に数える
   - 対象のマクロは `PLATFORM_WEB`、`STG_HEADLESS`（ヘッドレス版。[ADR 0010](decisions/0010-headless-capture.md)）、`__EMSCRIPTEN__`、`_WIN32`、`_MSC_VER`、`__MINGW32__`、`__APPLE__`、`__linux__`

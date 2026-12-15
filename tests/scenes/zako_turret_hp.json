@@ -16,6 +16,8 @@
   ],
   "show_hitboxes": true,
   "shot_stage": 2,
+  "invincible": false,
+  "skip": [],
   "input": [
     {
       "from": 120,

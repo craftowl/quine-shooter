@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/input.h"
+#include "debug/debug_overlay.h"
 
 namespace stg::debug {
 
@@ -18,6 +19,12 @@ struct InputSpan {
     InputState hold;
 };
 
+// ステージスキップを頼むフレーム（tasks.md T26 の決定10）。frame の update() の前に、to へ飛ぶことを頼む
+struct SceneSkip {
+    int frame = 0;
+    SkipTarget to = SkipTarget::NextWave;
+};
+
 // ヘッドレス版の入力の台本（tasks.md T16d、ADR 0010）。tests/scenes/ の JSON から読む
 struct SceneScript {
     bool start_in_game = false;  // 最初の画面がゲームか（false ならタイトル。tasks.md T19 の決定9）
@@ -26,6 +33,8 @@ struct SceneScript {
     std::vector<int> captures;   // 撮るフレームの番号（小さい順。フレーム N は、update() を N＋1 回回したあとの画面）
     bool show_hitboxes = false;  // 当たり判定の表示（tasks.md T16 の決定12）
     int shot_stage = 1;          // 始めのショットの段階（1 から数える。tasks.md T18 の決定13）
+    bool invincible = false;     // デバッグの無敵。最初のフレームから終わりまで変えない（tasks.md T26 の決定10）
+    std::vector<SceneSkip> skips;  // ステージスキップ（frame の小さい順で、同じフレームはない。T26 の決定10）
     std::vector<InputSpan> input;
 
     // frame で押しているキー。重なった範囲のキーは、どれも押しているとみなす

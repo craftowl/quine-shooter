@@ -1,0 +1,13 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/dummy_stages.json",
+  "frames": 230,
+  "capture": [119, 198, 199, 200, 201, 229],
+  "show_hitboxes": true,
+  "shot_stage": 1,
+  "invincible": false,
+  "skip": [
+    { "frame": 200, "to": "boss" }
+  ],
+  "input": []
+}

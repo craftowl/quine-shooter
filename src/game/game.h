@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 
 #include "raylib.h"
 
@@ -61,6 +62,18 @@ public:
     [[nodiscard]] debug::HitboxView hitbox_view() const;
     // 台本の shot_stage を入れる（tasks.md T18 の決定13）。stage は 0 から数え、段階の数より小さい
     void set_shot_stage_for_debug(int stage);
+    // デバッグの無敵（tasks.md T26 の決定2〜5）。変えるのはこの関数だけ（reset と continue_play では変えない）。
+    // 変わったら「DEBUG: invincible on」か「off」をログに出す
+    void set_invincible_for_debug(bool invincible);
+    // 頼んだ飛び先が待っていなければ StageProgress::can_skip を返す。待っている間は false（T26 の決定9）
+    [[nodiscard]] bool can_skip_for_debug(debug::SkipTarget target) const;
+    // 飛び先を覚え、次の update() の中で、StageProgress::update の代わりにアイテムを消して StageProgress::skip を
+    // 呼ぶ（決定9）。can_skip_for_debug が true のときだけ呼ぶ。覚えた飛び先は reset と continue_play で捨てる。
+    // 飛ぶ前にゲームオーバーになった回は、捨てて警告を出す
+    void request_skip_for_debug(debug::SkipTarget target);
+    // 頼んだ飛び先があれば捨てて、LOG_WARNING で「DEBUG: skip to ... canceled (<reason>)」を出す（決定9）。
+    // SceneManager が Pause へ移るときに呼ぶ。頼んだ飛び先がなければ何もしない
+    void cancel_skip_for_debug(const char* reason);
 #endif
 
 private:
@@ -75,6 +88,10 @@ private:
     int lives_ = 0;                    // 残機（0 で当たるとゲームオーバー）
     bool game_over_ = false;           // 残機 0 で当たった（tasks.md T19 の決定6）
     int invincible_updates_ = 0;       // 無敵が残っている update() の回数。0 なら当たる
+#ifdef DEBUG
+    bool invincible_for_debug_ = false;  // デバッグの無敵（tasks.md T26 の決定2〜4）。true の間は当たり判定を調べない
+    std::optional<debug::SkipTarget> skip_request_;  // 頼まれた飛び先（T26 の決定9）。次の update() の中で飛ぶ
+#endif
     float player_hitbox_radius_ = 0.0f;  // 最後の update() で使った当たり判定の半径（当たり判定の表示に渡す）
 
     // 敵弾（tasks.md T17 の決定2・8・9）

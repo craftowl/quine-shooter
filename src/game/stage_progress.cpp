@@ -241,6 +241,69 @@ void StageProgress::fill_counts(debug::ObjectCounts& counts) const {
     counts.phase_limit_updates = limit_updates_;
     counts.zakos_dropped = zakos_dropped_;
 }
+
+bool StageProgress::can_skip(debug::SkipTarget target) const {
+    assert(waves_ != nullptr);
+    // ボスのウェーブ、ALL CLEAR、Finished の間は、どこへも飛べない（tasks.md T26 の決定8）
+    if (phase_ == Phase::AllClear || phase_ == Phase::Finished) {
+        return false;
+    }
+    if (phase_ == Phase::Waves && current_wave().is_boss) {
+        return false;
+    }
+    switch (target) {
+    case debug::SkipTarget::NextWave:
+    case debug::SkipTarget::Boss:
+        // ボスのウェーブでなければ、次のウェーブもボスのウェーブも必ずある（ボスは最後のステージの最後。T20 の決定2）
+        return true;
+    case debug::SkipTarget::NextStage:
+        return stage_index_ + 1 < waves_->stages.size();
+    }
+    assert(false && "Unknown SkipTarget");
+    return false;
+}
+
+void StageProgress::skip(debug::SkipTarget target, const Params& params, EnemyPool<ZAKO_CAPACITY>& zakos,
+                         EnemyPool<BOSS_CAPACITY>& bosses, BulletPool<ENEMY_BULLET_CAPACITY>& enemy_bullets) {
+    assert(can_skip(target));
+    // 飛んだ先を何もない画面から見るため、敵と敵弾を消す（アイテムは Game が消す。T26 の決定7）
+    zakos.clear();
+    bosses.clear();
+    enemy_bullets.clear();
+    switch (target) {
+    case debug::SkipTarget::NextWave:
+        // 「STAGE n」の表示中ならウェーブ1、ステージの最後のウェーブなら次のステージのウェーブ1（決定8）
+        if (phase_ == Phase::StageTitle) {
+            wave_index_ = 0;
+        } else if (wave_index_ + 1 < current_stage().waves.size()) {
+            ++wave_index_;
+        } else {
+            ++stage_index_;
+            wave_index_ = 0;
+        }
+        break;
+    case debug::SkipTarget::NextStage:
+        // ふつうのステージの区切りと同じく、「STAGE n」から始める（決定7）
+        ++stage_index_;
+        wave_index_ = 0;
+        phase_ = Phase::StageTitle;
+        phase_updates_ = 0;
+        TraceLog(LOG_INFO, "DEBUG: skip to stage %d title", static_cast<int>(stage_index_) + 1);
+        return;
+    case debug::SkipTarget::Boss:
+        // ボスのウェーブは、最後のステージの最後のウェーブ（T20 の決定2）
+        stage_index_ = waves_->stages.size() - 1;
+        wave_index_ = current_stage().waves.size() - 1;
+        assert(current_wave().is_boss);
+        break;
+    }
+    // ふつうにウェーブを出したときと同じ状態にする（決定7・9）。この回から制限時間を数える
+    phase_ = Phase::Waves;
+    phase_updates_ = 0;
+    TraceLog(LOG_INFO, "DEBUG: skip to stage %d wave %d", static_cast<int>(stage_index_) + 1,
+             static_cast<int>(wave_index_) + 1);
+    spawn_wave(params, zakos, bosses);
+}
 #endif
 
 }  // namespace stg

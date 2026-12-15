@@ -12,7 +12,7 @@ void init_overlay() {}
 void shutdown_overlay() {}
 
 void draw_overlay([[maybe_unused]] const char* reload_status, [[maybe_unused]] const char* scene,
-                  [[maybe_unused]] const ObjectCounts& counts, [[maybe_unused]] bool& show_hitboxes) {}
+                  [[maybe_unused]] const ObjectCounts& counts, [[maybe_unused]] DebugControls& controls) {}
 
 }  // namespace stg::debug
 
