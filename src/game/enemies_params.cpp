@@ -1,0 +1,296 @@
+#include "game/enemies_params.h"
+
+#include <cmath>
+#include <initializer_list>
+#include <numbers>
+#include <string_view>
+
+#include "raylib.h"
+
+#include "game/json_reader.h"
+
+// params.json の enemies を読む処理（tasks.md T22 の決定16）。params.cpp が 500 行を超えないように、params.cpp から移した。
+// 失敗のログの文面は、移す前と同じ
+
+namespace stg {
+namespace {
+
+using namespace json_reader;
+
+// 雑魚の速さの上限（px/秒）。揺れを含めた速さの合計の目安で、体のすり抜けが起きないようにする（tasks.md T21 の決定2）
+constexpr double MAX_ZAKO_SPEED = 150.0;
+// 敵の HP の範囲。上限は書き間違い（2000000 など）を止めるための値（tasks.md T16 の決定11）
+constexpr double MIN_HP = 1.0;
+constexpr double MAX_HP = 10000.0;
+// ボスの撃つ間隔などの上限（秒。tasks.md T17 の決定3）。params.cpp の同じ名前の値と同じ
+constexpr double MAX_DURATION = 10.0;
+// 雑魚B の揺れの振れ幅（px）の上限と、周期（秒）の範囲（tasks.md T21b の決定8）。周期の下限がないと、振れ幅が 0 のときに
+// キーをまたぐ検査を通るとても小さい周期で、揺れの位置の式が NaN になる（レビューの指摘）。上限は seconds_to_updates の上限と同じ
+constexpr double MAX_SWAY_AMPLITUDE = 200.0;
+constexpr double MIN_SWAY_PERIOD = 0.5;
+constexpr double MAX_SWAY_PERIOD = 60.0;
+// 雑魚C の止まる y（px。画面の上半分）、扇を撃つ回数、扇の隣り合う弾の角度（度）の範囲（tasks.md T21b の決定9）
+constexpr double MAX_STOP_Y = 320.0;
+constexpr double MIN_VOLLEY_COUNT = 1.0;
+constexpr double MAX_VOLLEY_COUNT = 10.0;
+constexpr double MAX_SPREAD_ANGLE = 60.0;
+// ボス boss_core の扇の弾の数の範囲（tasks.md T22 の決定10）
+constexpr double MIN_FAN_WAY_COUNT = 1.0;
+constexpr double MAX_FAN_WAY_COUNT = 15.0;
+
+// object の中の name を数として読み、範囲に入っているかを確かめて、double のまま返す
+std::optional<double> read_number_in_range(const json& object, const char* name, double min, bool min_inclusive,
+                                           double max, const char* path, std::string& error) {
+    const std::optional<double> number = find_number(object, name, path, error);
+    if (!number.has_value() || !check_range(*number, min, min_inclusive, max, path, error)) {
+        return std::nullopt;
+    }
+    return number;
+}
+
+// enemies.zako_sway を読む（tasks.md T21b の決定3・8）
+bool read_zako_sway(const json& enemies, ZakoSwayParams& out, std::string& error) {
+    const json* sway = find_object(enemies, "zako_sway", "enemies.zako_sway", error);
+    if (sway == nullptr) {
+        return false;
+    }
+    warn_unknown_keys(*sway, "enemies.zako_sway.",
+                      {"speed", "hp", "sway_amplitude", "sway_period", "shot_interval", "bullet_speed"});
+    // キーをまたぐ検査は double で計算するので、速さ・振れ幅・周期は double のまま読む（決定3）
+    const std::optional<double> speed =
+        read_number_in_range(*sway, "speed", 0.0, false, MAX_ZAKO_SPEED, "enemies.zako_sway.speed", error);
+    if (!speed.has_value()) {
+        return false;
+    }
+    const std::optional<float> speed_float = to_positive_float(*speed, "enemies.zako_sway.speed", error);
+    if (!speed_float.has_value()) {
+        return false;
+    }
+    const std::optional<int> hp = read_integer(*sway, "hp", MIN_HP, MAX_HP, "enemies.zako_sway.hp", error);
+    if (!hp.has_value()) {
+        return false;
+    }
+    const std::optional<double> amplitude = read_number_in_range(
+        *sway, "sway_amplitude", 0.0, true, MAX_SWAY_AMPLITUDE, "enemies.zako_sway.sway_amplitude", error);
+    if (!amplitude.has_value()) {
+        return false;
+    }
+    const std::optional<double> period = read_number_in_range(*sway, "sway_period", MIN_SWAY_PERIOD, true,
+                                                              MAX_SWAY_PERIOD, "enemies.zako_sway.sway_period", error);
+    if (!period.has_value()) {
+        return false;
+    }
+    const std::optional<float> shot_interval =
+        read_positive(*sway, "shot_interval", MAX_DURATION, "enemies.zako_sway.shot_interval", error);
+    if (!shot_interval.has_value()) {
+        return false;
+    }
+    const std::optional<float> bullet_speed = read_speed(*sway, "bullet_speed", "enemies.zako_sway.bullet_speed", error);
+    if (!bullet_speed.has_value()) {
+        return false;
+    }
+    // 揺れの横の速さの最大と下へ進む速さを合わせて、雑魚の速さの目安を超えない（T21 の決定2、T21b の決定3）
+    // raylib の PI は float なので、double の π を使う
+    const double total_speed = *speed + *amplitude * 2.0 * std::numbers::pi / *period;
+    if (total_speed > MAX_ZAKO_SPEED) {
+        fail(error, TextFormat("Out of range: enemies.zako_sway.speed + sway_amplitude * 2 * pi / sway_period is %g "
+                               "(must be <= %g)",
+                               total_speed, MAX_ZAKO_SPEED));
+        return false;
+    }
+    out.speed = *speed_float;
+    out.hp = *hp;
+    out.sway_amplitude = static_cast<float>(*amplitude);
+    out.sway_period = static_cast<float>(*period);
+    out.shot_interval = *shot_interval;
+    out.bullet_speed = *bullet_speed;
+    return true;
+}
+
+// enemies.zako_turret を読む（tasks.md T21b の決定4・9）
+bool read_zako_turret(const json& enemies, ZakoTurretParams& out, std::string& error) {
+    const json* turret = find_object(enemies, "zako_turret", "enemies.zako_turret", error);
+    if (turret == nullptr) {
+        return false;
+    }
+    warn_unknown_keys(*turret, "enemies.zako_turret.",
+                      {"speed", "hp", "stop_y", "volley_count", "shot_interval", "spread_angle", "bullet_speed"});
+    const std::optional<float> speed =
+        read_positive(*turret, "speed", MAX_ZAKO_SPEED, "enemies.zako_turret.speed", error);
+    if (!speed.has_value()) {
+        return false;
+    }
+    const std::optional<int> hp = read_integer(*turret, "hp", MIN_HP, MAX_HP, "enemies.zako_turret.hp", error);
+    if (!hp.has_value()) {
+        return false;
+    }
+    const std::optional<double> stop_y =
+        read_number_in_range(*turret, "stop_y", 0.0, true, MAX_STOP_Y, "enemies.zako_turret.stop_y", error);
+    if (!stop_y.has_value()) {
+        return false;
+    }
+    const std::optional<int> volley_count = read_integer(*turret, "volley_count", MIN_VOLLEY_COUNT, MAX_VOLLEY_COUNT,
+                                                         "enemies.zako_turret.volley_count", error);
+    if (!volley_count.has_value()) {
+        return false;
+    }
+    const std::optional<float> shot_interval =
+        read_positive(*turret, "shot_interval", MAX_DURATION, "enemies.zako_turret.shot_interval", error);
+    if (!shot_interval.has_value()) {
+        return false;
+    }
+    const std::optional<float> spread_angle =
+        read_positive(*turret, "spread_angle", MAX_SPREAD_ANGLE, "enemies.zako_turret.spread_angle", error);
+    if (!spread_angle.has_value()) {
+        return false;
+    }
+    const std::optional<float> bullet_speed =
+        read_speed(*turret, "bullet_speed", "enemies.zako_turret.bullet_speed", error);
+    if (!bullet_speed.has_value()) {
+        return false;
+    }
+    out.speed = *speed;
+    out.hp = *hp;
+    out.stop_y = static_cast<float>(*stop_y);
+    out.volley_count = *volley_count;
+    out.shot_interval = *shot_interval;
+    out.spread_angle = *spread_angle;
+    out.bullet_speed = *bullet_speed;
+    return true;
+}
+
+// enemies.boss_core を読む（tasks.md T22 の決定10。T22a の分）
+bool read_boss_core(const json& enemies, BossCoreParams& out, std::string& error) {
+    const json* core = find_object(enemies, "boss_core", "enemies.boss_core", error);
+    if (core == nullptr) {
+        return false;
+    }
+    warn_unknown_keys(*core, "enemies.boss_core.", {"hp", "enter_speed", "fan"});
+    const std::optional<int> hp = read_integer(*core, "hp", MIN_HP, MAX_HP, "enemies.boss_core.hp", error);
+    if (!hp.has_value()) {
+        return false;
+    }
+    const std::optional<float> enter_speed = read_speed(*core, "enter_speed", "enemies.boss_core.enter_speed", error);
+    if (!enter_speed.has_value()) {
+        return false;
+    }
+    // 攻撃1 の扇（T22 の決定7）
+    const json* fan = find_object(*core, "fan", "enemies.boss_core.fan", error);
+    if (fan == nullptr) {
+        return false;
+    }
+    warn_unknown_keys(*fan, "enemies.boss_core.fan.", {"shot_interval", "way_count", "spread_angle", "bullet_speed"});
+    const std::optional<float> shot_interval =
+        read_positive(*fan, "shot_interval", MAX_DURATION, "enemies.boss_core.fan.shot_interval", error);
+    if (!shot_interval.has_value()) {
+        return false;
+    }
+    const std::optional<int> way_count = read_integer(*fan, "way_count", MIN_FAN_WAY_COUNT, MAX_FAN_WAY_COUNT,
+                                                      "enemies.boss_core.fan.way_count", error);
+    if (!way_count.has_value()) {
+        return false;
+    }
+    const std::optional<float> spread_angle =
+        read_positive(*fan, "spread_angle", MAX_SPREAD_ANGLE, "enemies.boss_core.fan.spread_angle", error);
+    if (!spread_angle.has_value()) {
+        return false;
+    }
+    const std::optional<float> bullet_speed =
+        read_speed(*fan, "bullet_speed", "enemies.boss_core.fan.bullet_speed", error);
+    if (!bullet_speed.has_value()) {
+        return false;
+    }
+    out.hp = *hp;
+    out.enter_speed = *enter_speed;
+    out.fan.shot_interval = *shot_interval;
+    out.fan.way_count = *way_count;
+    out.fan.spread_angle = *spread_angle;
+    out.fan.bullet_speed = *bullet_speed;
+    return true;
+}
+
+}  // namespace
+
+bool read_enemies(const nlohmann::json& enemies, EnemiesParams& out, std::string& error) {
+    warn_unknown_keys(enemies, "enemies.",
+                      {"zako_dummy", "zako_straight", "zako_sway", "zako_turret", "boss_dummy", "boss_core"});
+    const json* zako_dummy = find_object(enemies, "zako_dummy", "enemies.zako_dummy", error);
+    if (zako_dummy == nullptr) {
+        return false;
+    }
+    warn_unknown_keys(*zako_dummy, "enemies.zako_dummy.", {"speed", "hp"});
+    const std::optional<float> zako_dummy_speed = read_speed(*zako_dummy, "speed", "enemies.zako_dummy.speed", error);
+    if (!zako_dummy_speed.has_value()) {
+        return false;
+    }
+    const std::optional<int> zako_dummy_hp =
+        read_integer(*zako_dummy, "hp", MIN_HP, MAX_HP, "enemies.zako_dummy.hp", error);
+    if (!zako_dummy_hp.has_value()) {
+        return false;
+    }
+    // 雑魚A（tasks.md T21a の決定1）
+    const json* zako_straight = find_object(enemies, "zako_straight", "enemies.zako_straight", error);
+    if (zako_straight == nullptr) {
+        return false;
+    }
+    warn_unknown_keys(*zako_straight, "enemies.zako_straight.", {"speed", "hp", "shot_interval", "bullet_speed"});
+    const std::optional<float> zako_straight_speed =
+        read_positive(*zako_straight, "speed", MAX_ZAKO_SPEED, "enemies.zako_straight.speed", error);
+    if (!zako_straight_speed.has_value()) {
+        return false;
+    }
+    const std::optional<int> zako_straight_hp =
+        read_integer(*zako_straight, "hp", MIN_HP, MAX_HP, "enemies.zako_straight.hp", error);
+    if (!zako_straight_hp.has_value()) {
+        return false;
+    }
+    const std::optional<float> zako_straight_shot_interval =
+        read_positive(*zako_straight, "shot_interval", MAX_DURATION, "enemies.zako_straight.shot_interval", error);
+    if (!zako_straight_shot_interval.has_value()) {
+        return false;
+    }
+    const std::optional<float> zako_straight_bullet_speed =
+        read_speed(*zako_straight, "bullet_speed", "enemies.zako_straight.bullet_speed", error);
+    if (!zako_straight_bullet_speed.has_value()) {
+        return false;
+    }
+    // 雑魚B・C（tasks.md T21b の決定3・4・8・9）
+    if (!read_zako_sway(enemies, out.zako_sway, error) ||
+        !read_zako_turret(enemies, out.zako_turret, error)) {
+        return false;
+    }
+    const json* boss_dummy = find_object(enemies, "boss_dummy", "enemies.boss_dummy", error);
+    if (boss_dummy == nullptr) {
+        return false;
+    }
+    warn_unknown_keys(*boss_dummy, "enemies.boss_dummy.", {"hp", "shot_interval", "bullet_speed"});
+    const std::optional<int> boss_dummy_hp =
+        read_integer(*boss_dummy, "hp", MIN_HP, MAX_HP, "enemies.boss_dummy.hp", error);
+    if (!boss_dummy_hp.has_value()) {
+        return false;
+    }
+    // ボスの撃ち方（tasks.md T17 の決定2・3）
+    const std::optional<float> boss_dummy_shot_interval =
+        read_positive(*boss_dummy, "shot_interval", MAX_DURATION, "enemies.boss_dummy.shot_interval", error);
+    if (!boss_dummy_shot_interval.has_value()) {
+        return false;
+    }
+    const std::optional<float> boss_dummy_bullet_speed =
+        read_speed(*boss_dummy, "bullet_speed", "enemies.boss_dummy.bullet_speed", error);
+    if (!boss_dummy_bullet_speed.has_value()) {
+        return false;
+    }
+    out.zako_dummy.speed = *zako_dummy_speed;
+    out.zako_dummy.hp = *zako_dummy_hp;
+    out.zako_straight.speed = *zako_straight_speed;
+    out.zako_straight.hp = *zako_straight_hp;
+    out.zako_straight.shot_interval = *zako_straight_shot_interval;
+    out.zako_straight.bullet_speed = *zako_straight_bullet_speed;
+    out.boss_dummy.hp = *boss_dummy_hp;
+    out.boss_dummy.shot_interval = *boss_dummy_shot_interval;
+    out.boss_dummy.bullet_speed = *boss_dummy_bullet_speed;
+    // 本物のボス（tasks.md T22 の決定10）
+    return read_boss_core(enemies, out.boss_core, error);
+}
+
+}  // namespace stg

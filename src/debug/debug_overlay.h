@@ -46,6 +46,8 @@ struct ObjectCounts {
     // ボスの残りの HP と、置いたときの HP（決定14、T16b の着手前に決めたことの3）。boss が 0 のときは使わない
     int boss_hp = 0;
     int boss_max_hp = 0;
+    // ボスの段階（tasks.md T22 の決定13）。"Entering" か "1 / 1" など。ボスがいないときと boss_dummy のときは "-"
+    const char* boss_phase = "-";
     // 敵弾の数と容量、満杯で撃てなかった回数の累計、残機（tasks.md T17 の決定11）
     std::size_t enemy_bullets = 0;
     std::size_t enemy_bullet_capacity = 0;

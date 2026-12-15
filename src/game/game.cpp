@@ -114,7 +114,7 @@ void Game::reset(const Params& params) {
     zakos_.clear();
     bosses_.clear();
     enemy_bullets_.clear();
-    updates_since_boss_shot_ = 0;
+    boss_state_ = BossState{};
     // アイテムは START のときだけ消す（tasks.md T18 の決定7）
     items_.clear();
     item_pickup_radius_ = params.item.pickup_radius;
@@ -210,37 +210,6 @@ void Game::respawn_player(const Params& params, float dt) {
     invincible_updates_ = seconds_to_updates(params.player.invincible_time, dt);
 }
 
-void Game::shoot_from_bosses(const Params& params, float dt) {
-    // ボスがいない間は 0 のままにし、置いてから間隔がたってから撃つ（tasks.md T17 の決定2、T20 の決定10）
-    if (bosses_.count() == 0) {
-        updates_since_boss_shot_ = 0;
-        return;
-    }
-    ++updates_since_boss_shot_;
-    if (updates_since_boss_shot_ < seconds_to_updates(params.enemies.boss_dummy.shot_interval, dt)) {
-        return;
-    }
-    updates_since_boss_shot_ = 0;
-    const float speed = params.enemies.boss_dummy.bullet_speed;
-    for (const Enemy& boss : bosses_.enemies()) {
-        // マスクの下端の中央から、撃つ瞬間の自機の位置へ向けて撃つ。同じ位置なら真下（決定2）
-        const Vector2 origin = {boss.position.x + static_cast<float>(boss.text.columns) * ENEMY_CELL_WIDTH / 2.0f,
-                                boss.position.y + static_cast<float>(boss.text.rows) * ENEMY_CELL_HEIGHT};
-        const float dx = player_.position.x - origin.x;
-        const float dy = player_.position.y - origin.y;
-        const float distance = std::sqrt(dx * dx + dy * dy);
-        const Vector2 velocity =
-            distance > 0.0f ? Vector2{dx / distance * speed, dy / distance * speed} : Vector2{0.0f, speed};
-        // 満杯なら撃たない（決定8）。撃てなかった回数を数えるのは、デバッグ機能のあるビルドだけ
-        [[maybe_unused]] const bool spawned = enemy_bullets_.spawn(origin, velocity);
-#ifdef DEBUG
-        if (!spawned) {
-            ++enemy_bullets_dropped_;
-        }
-#endif
-    }
-}
-
 bool Game::break_enemy_cell_hit_by(const Bullet& bullet, float dt) {
     // 前の位置は、今の位置から「速度 × dt」を引いて求める（決定9。弾に前の位置を持たせない）
     const Vector2 from = {bullet.position.x - bullet.velocity.x * dt, bullet.position.y - bullet.velocity.y * dt};
@@ -261,10 +230,11 @@ bool Game::break_enemy_cell_hit_by(const Bullet& bullet, float dt) {
         }
     }
     for (Enemy& boss : bosses_.enemies()) {
-        if (is_enemy_defeated(boss)) {
+        // 入ってくる間の boss_core は、弾がすり抜ける（tasks.md T22 の決定4）
+        if (is_enemy_defeated(boss) || !is_boss_hittable(boss_state_, boss)) {
             continue;
         }
-        // ボスは動かないので、敵の動いた分は足さない
+        // ボスは当たる間は動かないので、敵の動いた分は足さない（T22 の決定4）
         const std::optional<CellHit> hit = find_first_hit_cell(boss, from, bullet.position);
         if (hit.has_value() && (nearest == nullptr || hit->t < nearest_hit.t)) {
             nearest = &boss;
@@ -305,8 +275,11 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     const Vector2 player_displacement = {player_.position.x - player_before.x, player_.position.y - player_before.y};
     player_hitbox_radius_ = params.player.hitbox_radius;
 
-    // 敵を動かす（tasks.md T16 の決定4、T21a の決定4）。ボスは動かない
+    // 敵を動かす（tasks.md T16 の決定4、T21a の決定4）。boss_core は止まるまで入ってくる（T22 の決定4）
     move_zakos(params.enemies, dt, zakos_);
+    for (Enemy& boss : bosses_.enemies()) {
+        move_boss(params.enemies, boss_state_, boss, dt);
+    }
 
     // アイテムを動かし、画面の下から出たものを消す。このあとの当たり判定で出たアイテムは、この回は動かさない
     // （tasks.md T18 の決定6・8）。落ちる速さは毎回 params から読むので、ホットリロードですぐ変わる（決定7）
@@ -371,7 +344,17 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     }
     // 自機が今の段階の並びで撃つ（tasks.md T18 の決定4）
     shot_.update(params.shot, player_.position, dt, player_bullets_);
-    shoot_from_bosses(params, dt);
+    // ボスが撃つ（tasks.md T22a の決定1）。ボスがいない間は状態を初めの値に戻す（T17 の決定2、T20 の決定10）
+    if (bosses_.count() == 0) {
+        boss_state_ = BossState{};
+    }
+    for (const Enemy& boss : bosses_.enemies()) {
+        [[maybe_unused]] const int boss_bullets_dropped =
+            shoot_from_boss(params.enemies, boss_state_, boss, player_.position, dt, enemy_bullets_);
+#ifdef DEBUG
+        enemy_bullets_dropped_ += static_cast<std::size_t>(boss_bullets_dropped);
+#endif
+    }
     // 雑魚が撃つ（tasks.md T21a の決定3・4）。満杯で撃てなかった数を数えるのは、デバッグ機能のあるビルドだけ
     [[maybe_unused]] const int zako_bullets_dropped =
         shoot_from_zakos(params.enemies, player_.position, dt, zakos_, enemy_bullets_);

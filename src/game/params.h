@@ -81,11 +81,26 @@ struct ZakoTurretParams {
     float bullet_speed = 0.0f;   // px/秒
 };
 
-// 仮のボス boss_dummy（tasks.md T16 の決定11）。T22 で置き換える
+// 仮のボス boss_dummy（tasks.md T16 の決定11）。T22 からは、テスト用のウェーブ定義からだけ使う（T22 の決定3）
 struct BossDummyParams {
     int hp = 0;                  // 置いたときの HP
     float shot_interval = 0.0f;  // 秒（撃ってから次に撃つまで。tasks.md T17 の決定2・3）
     float bullet_speed = 0.0f;   // px/秒（自機を狙った弾の速さ）
+};
+
+// ボス boss_core の攻撃1 の扇（tasks.md T22 の決定7・10）。自機を狙った向きを中心に、左右対称に並べる
+struct BossCoreFanParams {
+    float shot_interval = 0.0f;  // 秒（止まってから、または撃ってから次に撃つまで）
+    int way_count = 0;           // 扇の弾の数
+    float spread_angle = 0.0f;   // 度（隣り合う弾の間の角度）
+    float bullet_speed = 0.0f;   // px/秒
+};
+
+// ボス boss_core（tasks.md T22 の決定4・10）。上から入ってきてウェーブ定義の位置に止まり、攻撃する
+struct BossCoreParams {
+    int hp = 0;                // 置いたときの HP
+    float enter_speed = 0.0f;  // px/秒（入ってくる速さ。下向き）
+    BossCoreFanParams fan;
 };
 
 // 敵ごとの値。敵 ID ごとに入れ子にする
@@ -95,6 +110,7 @@ struct EnemiesParams {
     ZakoSwayParams zako_sway;
     ZakoTurretParams zako_turret;
     BossDummyParams boss_dummy;
+    BossCoreParams boss_core;
 };
 
 // ステージの進行（tasks.md T20 の決定9）。どれも秒で、中では update() の回数に丸める

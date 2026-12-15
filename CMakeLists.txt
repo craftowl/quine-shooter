@@ -100,7 +100,9 @@ add_executable(2DShooting
     src/debug/allocation_counter.cpp
     src/debug/hitbox_view.cpp
     src/debug/params_reloader.cpp
+    src/game/boss_behavior.cpp
     src/game/collision.cpp
+    src/game/enemies_params.cpp
     src/game/game.cpp
     src/game/game_debug.cpp
     src/game/item_pool.cpp

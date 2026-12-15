@@ -107,7 +107,7 @@
           { "id": "zako_turret", "position": { "x": 185, "y": -400 } }
         ] },
         { "enemies": [
-          { "id": "boss_dummy", "position": { "x": 24, "y": 24 } }
+          { "id": "boss_core", "position": { "x": 75, "y": 24 } }
         ] }
       ]
     }

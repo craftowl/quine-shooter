@@ -149,7 +149,7 @@ int main() {
 
 `data/params.json` の形の決まり（2026-10-02 に決めた。[tasks.md](tasks.md) の T12）。
 
-- 上の一覧の分け方で入れ子にする（`player`、`shot`、`item`、`progress`、`enemies`、`boss`、`audio`、`random`）。一覧の「そのほか」は、音量を `audio`、乱数のシードを `random` に分ける。キーは snake_case
+- 上の一覧の分け方で入れ子にする（`player`、`shot`、`item`、`progress`、`enemies`、`audio`、`random`）。一覧の「ボス」は、ほかの敵と同じく `enemies.<ボスの ID>` に置く（敵はすべて ID で引くため。[tasks.md](tasks.md) の T22 の決定10）。一覧の「そのほか」は、音量を `audio`、乱数のシードを `random` に分ける。キーは snake_case
 - 座標は `{"x": …, "y": …}`（480×640 の座標）
 - 値は、使うタスクで足す。足すときは、この表に単位と範囲を書く。表にあるキーは、すべて必須
 - 乱数のシードは `random.seed` に置く（T12 で置き場所だけ決めた）。キーと表の行は T13 で足す
@@ -187,8 +187,14 @@ int main() {
 | `enemies.zako_turret.spread_angle` | 数 | 度（雑魚C の扇の、隣り合う弾の角度。扇は自機を狙った向きと、その左右にこの角度ずつ回した3発） | 0 より大きく 60 以下 | T21b |
 | `enemies.zako_turret.bullet_speed` | 数 | px/秒（雑魚C が撃つ弾の速さ） | 0 より大きく 4800 以下 | T21b |
 | `enemies.boss_dummy.hp` | 整数 | 置いたときの HP（仮のボス `boss_dummy`。文字に当たるたびに1減る。ホットリロードで変えると、これから置くボスから変わる。小数は失敗） | 1 以上 10000 以下 | T16b |
-| `enemies.boss_dummy.shot_interval` | 数 | 秒（仮のボスが自機を狙って撃つ間隔。中では `update()` の回数に丸める。T22 で置き換える） | 0 より大きく 10 以下 | T17 |
+| `enemies.boss_dummy.shot_interval` | 数 | 秒（仮のボスが自機を狙って撃つ間隔。中では `update()` の回数に丸める。T22 からは、テスト用のウェーブ定義からだけ使う） | 0 より大きく 10 以下 | T17 |
 | `enemies.boss_dummy.bullet_speed` | 数 | px/秒（仮のボスが撃つ弾の速さ） | 0 より大きく 4800 以下 | T17 |
+| `enemies.boss_core.hp` | 整数 | 置いたときの HP（ボス `boss_core`。ホットリロードで変えると、これから置くボスから変わる。小数は失敗。マスの数（950）の約 7 割より少なくする。[tasks.md](tasks.md) の T22 の決定15） | 1 以上 10000 以下 | T22a |
+| `enemies.boss_core.enter_speed` | 数 | px/秒（上から入ってきて、ウェーブ定義の位置に止まるまでの速さ。入ってくる間の y は置いてからの回数から求めるので、ホットリロードで変えると、入ってくる途中のボスは新しい速さの位置へ一度に跳ぶ） | 0 より大きく 4800 以下 | T22a |
+| `enemies.boss_core.fan.shot_interval` | 数 | 秒（攻撃1 の扇を撃つ間隔。中では `update()` の回数に丸める） | 0 より大きく 10 以下 | T22a |
+| `enemies.boss_core.fan.way_count` | 整数 | 扇の弾の数（自機を狙った向きを中心に、左右対称に並べる。小数は失敗） | 1 以上 15 以下 | T22a |
+| `enemies.boss_core.fan.spread_angle` | 数 | 度（扇の隣り合う弾の間の角度） | 0 より大きく 60 以下 | T22a |
+| `enemies.boss_core.fan.bullet_speed` | 数 | px/秒（扇の弾の速さ） | 0 より大きく 4800 以下 | T22a |
 | `progress.wave_time_limit` | 数 | 秒（ウェーブを出してから次のウェーブを出すまでの最長。ボスのウェーブには使わない。中では `update()` の回数に丸める） | 0 より大きく 60 以下 | T20b |
 | `progress.stage_title_time` | 数 | 秒（「STAGE n」を表示する時間。中では `update()` の回数に丸める） | 0 より大きく 10 以下 | T20b |
 | `progress.all_clear_time` | 数 | 秒（「ALL CLEAR」を表示してからリザルトへ進むまで。中では `update()` の回数に丸める） | 0 より大きく 10 以下 | T20b |

@@ -22,7 +22,7 @@ inline constexpr float SPAWN_MIN_Y = -static_cast<float>(SCREEN_HEIGHT);
 inline constexpr float SPAWN_MAX_Y = 2.0f * static_cast<float>(SCREEN_HEIGHT);
 
 // ゲームが動きを知っている敵（tasks.md T20 の決定2）。ウェーブ定義の ID から、読み込みのときに変える
-enum class EnemyKind { ZakoDummy, ZakoStraight, ZakoSway, ZakoTurret, BossDummy };
+enum class EnemyKind { ZakoDummy, ZakoStraight, ZakoSway, ZakoTurret, BossDummy, BossCore };
 
 struct WaveSpawn {
     EnemyKind kind;

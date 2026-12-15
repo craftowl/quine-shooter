@@ -7,6 +7,7 @@
 
 #include "core/input.h"
 #include "enemies/enemy_text.h"
+#include "game/boss_behavior.h"
 #include "game/bullet_pool.h"
 #include "game/enemy_pool.h"
 #include "game/item_pool.h"
@@ -96,7 +97,7 @@ private:
 
     // 敵弾（tasks.md T17 の決定2・8・9）
     BulletPool<ENEMY_BULLET_CAPACITY> enemy_bullets_;
-    int updates_since_boss_shot_ = 0;  // ボスがいる間に、置いてから、または前に撃ってから呼ばれた update() の回数
+    BossState boss_state_;  // ボスの段階と撃つ間隔（tasks.md T22 の決定11）。ボスがいない間と reset で初めの値に戻す
     Vector2 enemy_bullet_draw_offset_{};
 #ifdef DEBUG
     std::size_t enemy_bullets_dropped_ = 0;  // 満杯で撃てなかった回数の累計（決定8。雑魚の弾も足す。T21a）
@@ -129,8 +130,6 @@ private:
     void defeat_player(PlayerHit hit, const Params& params, float dt);
     // 敵弾をすべて消し、開始位置から復活させて無敵にする（T17 の決定6）
     void respawn_player(const Params& params, float dt);
-    // ボスが、撃つ瞬間の自機の位置へ向けて撃つ（決定2）
-    void shoot_from_bosses(const Params& params, float dt);
     // bullet の通り道がいちばん手前で通る生きている文字を探し、あれば壊して HP を1減らす（判定と壊すことを1つの関数で
     // 行う。tasks.md T16 の決定9・10・11）。当たったら true（弾を消す）。雑魚は、その回に動いた分（Enemy の
     // displacement）を通り道の始点に足して、雑魚から見た弾の動きで調べる（T21 の決定3）。壊したのが '$' なら、そのマスの

@@ -40,7 +40,8 @@ struct Enemy {
     int hp = 0;                                       // 残りの HP（T16b の着手前に決めたことの3）
     int max_hp = 0;                                   // 置いたときの HP（params の値を写す）
     bool entered = false;  // 体が一度でも画面と重なったか（tasks.md T20 の決定6。入ったあとで外に出たら消す）
-    // 雑魚の種類と状態（tasks.md T21 の決定3、T21a の決定3）。ボスは kind のほかを使わない
+    // 雑魚の種類と状態（tasks.md T21 の決定3、T21a の決定3）。ボスは kind と、boss_core の止まる位置（spawn_position）と
+    // 入ってくる間の age_updates、displacement を使う（T22 の決定4、T22a の決定2）
     EnemyKind kind = EnemyKind::ZakoDummy;
     int age_updates = 0;         // 置いてから呼ばれた update() の回数（その回の動きを求めたあとで1増やす）
     Vector2 spawn_position{};    // 置いた位置（マスクの左上）

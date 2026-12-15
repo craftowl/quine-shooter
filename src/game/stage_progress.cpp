@@ -14,7 +14,8 @@ constexpr std::string_view ZAKO_DUMMY_ID = "zako_dummy";
 constexpr std::string_view ZAKO_STRAIGHT_ID = "zako_straight";
 constexpr std::string_view ZAKO_SWAY_ID = "zako_sway";
 constexpr std::string_view ZAKO_TURRET_ID = "zako_turret";
-constexpr std::string_view BOSS_ID = "boss_dummy";
+constexpr std::string_view BOSS_DUMMY_ID = "boss_dummy";
+constexpr std::string_view BOSS_CORE_ID = "boss_core";
 
 // 「STAGE n」と「ALL CLEAR」の位置と色（tasks.md T20 の決定4）。縦はメニューの見出しと同じ（T19 の HEADING_Y）
 constexpr float TITLE_Y = 260.0f;
@@ -53,7 +54,8 @@ void StageProgress::init(const WaveData& waves) {
     zako_straight_text_ = find_embedded_enemy(ZAKO_STRAIGHT_ID);
     zako_sway_text_ = find_embedded_enemy(ZAKO_SWAY_ID);
     zako_turret_text_ = find_embedded_enemy(ZAKO_TURRET_ID);
-    boss_text_ = find_embedded_enemy(BOSS_ID);
+    boss_dummy_text_ = find_embedded_enemy(BOSS_DUMMY_ID);
+    boss_core_text_ = find_embedded_enemy(BOSS_CORE_ID);
 }
 
 void StageProgress::reset() {
@@ -108,8 +110,18 @@ void StageProgress::spawn_wave(const Params& params, EnemyPool<ZAKO_CAPACITY>& z
         case EnemyKind::BossDummy: {
             // ボスのウェーブは最後に1つだけで、ボスは倒すまでいなくならないので、置くときは必ず空いている（決定7）
             [[maybe_unused]] const bool spawned =
-                bosses.spawn(spawn.kind, boss_text_, spawn.position, params.enemies.boss_dummy.hp);
+                bosses.spawn(spawn.kind, boss_dummy_text_, spawn.position, params.enemies.boss_dummy.hp);
             assert(spawned);
+            break;
+        }
+        case EnemyKind::BossCore: {
+            // 体の下端が画面の上端に接する所に置き、ウェーブ定義の位置（止まる位置）を spawn_position に書き換える
+            // （tasks.md T22 の決定4、T22a の決定2）。ボスのプールは容量1なので、置いたボスは enemies() の最後にいる
+            const Vector2 start = {spawn.position.x, -static_cast<float>(boss_core_text_.rows) * ENEMY_CELL_HEIGHT};
+            [[maybe_unused]] const bool spawned =
+                bosses.spawn(spawn.kind, boss_core_text_, start, params.enemies.boss_core.hp);
+            assert(spawned);
+            bosses.enemies().back().spawn_position = spawn.position;
             break;
         }
         }

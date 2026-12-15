@@ -1,0 +1,9 @@
+{
+  "stages": [
+    {
+      "waves": [
+        { "enemies": [ { "id": "boss_core", "position": { "x": 75, "y": 24 } } ] }
+      ]
+    }
+  ]
+}

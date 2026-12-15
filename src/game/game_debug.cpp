@@ -9,7 +9,27 @@
 
 #include "raylib.h"
 
+#include "game/wave_data.h"
+
 namespace stg {
+namespace {
+
+// デバッグ表示に出すボスの段階（tasks.md T22 の決定13）。T22a の boss_core は1段階
+const char* boss_phase_label(BossPhase phase) {
+    switch (phase) {
+    case BossPhase::Entering:
+        return "Entering";
+    case BossPhase::Attack1:
+        return "1 / 1";
+    case BossPhase::Attack2:
+    case BossPhase::Attack3:
+        break;
+    }
+    assert(false && "Not used in T22a");
+    return "-";
+}
+
+}  // namespace
 
 debug::ObjectCounts Game::object_counts(const Params& params) const {
     debug::ObjectCounts counts{.player_bullets = player_bullets_.count(),
@@ -30,6 +50,10 @@ debug::ObjectCounts Game::object_counts(const Params& params) const {
                                .item_capacity = items_.capacity(),
                                .items_dropped = items_dropped_,
                                .lives = lives_};
+    // ボスの段階（tasks.md T22 の決定13）。boss_dummy は段階を使わない（T22 の決定4）
+    if (bosses_.count() > 0 && bosses_.enemies()[0].kind == EnemyKind::BossCore) {
+        counts.boss_phase = boss_phase_label(boss_state_.phase);
+    }
     // ステージの進行（tasks.md T20 の決定11）
     progress_.fill_counts(counts);
     return counts;

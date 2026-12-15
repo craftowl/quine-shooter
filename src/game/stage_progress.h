@@ -49,7 +49,8 @@ private:
     EnemyText zako_straight_text_{};  // 雑魚A zako_straight の体のテキスト（tasks.md T21a の決定4）
     EnemyText zako_sway_text_{};      // 雑魚B zako_sway の体のテキスト（tasks.md T21b）
     EnemyText zako_turret_text_{};    // 雑魚C zako_turret の体のテキスト（tasks.md T21b）
-    EnemyText boss_text_{};  // ボス boss_dummy の体のテキスト
+    EnemyText boss_dummy_text_{};  // 仮のボス boss_dummy の体のテキスト（テスト用のウェーブ定義からだけ使う。T22 の決定3）
+    EnemyText boss_core_text_{};   // ボス boss_core の体のテキスト（tasks.md T22）
     Phase phase_ = Phase::StageTitle;
     std::size_t stage_index_ = 0;  // 今のステージ（0 から）
     std::size_t wave_index_ = 0;   // 今のウェーブ（0 から。StageTitle の間は使わない）

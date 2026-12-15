@@ -1,0 +1,13 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/boss_core.json",
+  "frames": 500,
+  "capture": [119, 120, 121, 233, 346, 347, 394, 395, 424, 442, 490],
+  "show_hitboxes": true,
+  "shot_stage": 1,
+  "invincible": true,
+  "skip": [],
+  "input": [
+    { "from": 360, "to": 379, "hold": ["left"] }
+  ]
+}

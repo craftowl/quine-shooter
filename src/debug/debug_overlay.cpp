@@ -71,6 +71,8 @@ void draw_overlay(const char* reload_status, const char* scene, const ObjectCoun
     } else {
         ImGui::Text("Boss HP: %d / %d", counts.boss_hp, counts.boss_max_hp);
     }
+    // ボスの段階（tasks.md T22 の決定13）
+    ImGui::Text("Boss phase: %s", counts.boss_phase);
     // 敵弾と残機（tasks.md T17 の決定11）
     ImGui::Text("Enemy bullets: %zu / %zu", counts.enemy_bullets, counts.enemy_bullet_capacity);
     ImGui::Text("Enemy bullets dropped: %zu", counts.enemy_bullets_dropped);

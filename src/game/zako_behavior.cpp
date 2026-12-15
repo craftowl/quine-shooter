@@ -43,6 +43,7 @@ Vector2 zako_velocity(const EnemiesParams& params, const Enemy& zako, float dt) 
     case EnemyKind::ZakoTurret:
         return zako_turret_velocity(params.zako_turret, zako, dt);
     case EnemyKind::BossDummy:
+    case EnemyKind::BossCore:
         break;
     }
     assert(false && "Not a zako");
@@ -61,6 +62,7 @@ ZakoShot zako_shot(const EnemiesParams& params, const Enemy& zako, Vector2 aim_d
     case EnemyKind::ZakoTurret:
         return zako_turret_shot(params.zako_turret, zako, aim_direction, dt);
     case EnemyKind::BossDummy:
+    case EnemyKind::BossCore:
         break;
     }
     assert(false && "Not a zako");
