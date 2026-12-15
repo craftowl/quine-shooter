@@ -46,6 +46,7 @@
 > - 2026-12-15: T22 の着手前に決めることを人が決めた（下の「T22 の着手前に決めたこと」）。ボスは乱数を使わないことにしたので、T13 を「完成のあとのタスク」に移した。T22 を T22a（仕組みと攻撃1）と T22b（段階の切り替えと攻撃2・3）に分けた。ボスは約 30 秒、通しは約4分を目安にした（T21b の決定5 の「ボスに約1分半」をやめた）。敵のキーの読み込みを `enemies_params` に分けることにした。T22a の関数と型の形と受け入れ基準を人が採用した。レビューの指摘を受けて、入ってくる間の y を回数から求めること、`boss_dummy` は段階を使わず当たるかを種類で決めること、止まる位置を置いたすぐあとに `spawn_position` へ書き換えることを足し、ボスの `hp` を 700 から 650 に直し（決定15 の上限の理屈に合わせる）、作業の一覧に `zako_behavior.cpp` を足した（人が決めた）
 > - 2026-12-15: T22b の着手前に決めることを人が決めた（下の「T22b ボスの段階の切り替えと攻撃2・3」）。段階の切り替えを新しい関数 `update_boss_phase` にし、`BossState` に4つを足すことにした。`boss_core_defeat` を3段階を通して倒す台本に作り直すことにした。T22a の持ち越し（ボスの HP、攻撃が単調に感じること）は、T22b の人の基準で遊んで判断することにした。T22b の受け入れ基準を人が採用した。レビューの指摘を受けて、割合の比べ方を float で行うこと、撃たない時間を残りの回数ではなく段階が変わってからの回数で数えること（ホットリロードがすぐ効くように）、渦の角度を `std::fmod` で 0° 以上 360° 未満に収めることを足し、基準3 の HP の式を `$` を含む 950 マスに直した（人が決めた）
 > - 2026-12-15: T22b の基準11 で、人が遊んでボスの7つの値（扇の間隔、渦の腕の数と弾の速さ、輪の間隔と弾の速さ、狙い撃ちの間隔と弾の速さ）を直した（T22 の決定10 の表）。扇の間隔が変わって `boss_core_enter` の PNG が変わるので、T22b の基準2 から `boss_core_enter` も除き、撮るフレームを新しい間隔に合わせた。T22b の決定1 と基準4・5 の数を新しい値に合わせた（人が決めた）
+> - 2026-12-15: T25 の着手前に決めることを人が決めた（下の「T25 音（BGM 1曲、SE 3種類、消音）」）。素材は CC0 の素材集から選び、SE は「敵を倒した」「自機がやられた」「`P` を取った」の3つにした。`update()` の中では音を鳴らさず、記録したものをフレームの最後に鳴らすことにした。`main.cpp` が 500 行なので、macOS の確保の判定を `src/debug/` に移すことにした。関数と型の形、`audio` の値、「SOUND OFF」の位置、素材を人が選ぶことと、T25 の受け入れ基準を人が採用した。レビューの指摘を受けて、SE をまとめるのは `Game::update()` を呼んだ回だけにすることと、ヘッドレス版の `scene_frame()` でも `Audio::update` を呼ぶこと、Web 版でキーを押すたびに（`window.miniaudio` があれば）音を動かし直すこと、`UpdateMusicStream` の確保を起動時に済ませることと基準16 を足した（人が決めた）
 
 ## 進め方
 
@@ -532,7 +533,7 @@ T11 の前に、GitHub の公開リポジトリを作る（GitHub Pages は無�
 | T26 | デバッグ機能の残り（無敵、ステージスキップ） | 決定した（下の「T26 デバッグ機能の残り（無敵、ステージスキップ）」） |
 | T22a | ボスの仕組みと攻撃1（`boss_core` の ID、マスクと Quine、上から入って止まる動き、`BossState` と `boss_behavior`、攻撃1 の扇、本番のウェーブ定義、`params.cpp` の分割） | 決定した（下の「T22 の着手前に決めたこと」と「T22a ボスの仕組みと攻撃1」。受け入れ基準も人が採用した） |
 | T22b | ボスの段階の切り替えと攻撃2・3（渦、輪と狙い撃ち） | 決定した（下の「T22 の着手前に決めたこと」と「T22b ボスの段階の切り替えと攻撃2・3」。受け入れ基準も人が採用した） |
-| T25 | 音（BGM 1曲、SE 3種類、消音） | 使う素材と、その出典・ライセンス |
+| T25 | 音（BGM 1曲、SE 3種類、消音） | 決定した（下の「T25 音（BGM 1曲、SE 3種類、消音）」。受け入れ基準も人が採用した） |
 | T23 | スコアとゲーム中の表示（ボスの HP のゲージを含む。リザルトの点数と、CONTINUE でハイスコアを更新してスコアを 0 に戻すこと。T19 で回した。アイテムを段階の上限で取ったときの点 `item.max_stage_score`。T18 の決定9 で回した） | ゲーム中の画面の並び、自機の動ける範囲（上の表示の行と重なるところ、macOS のウィンドウの角の丸みで隅が隠れること。T09）、Web 版の canvas の上下の位置（今は上に寄せていて、表示領域の下に黒い余りが出る。T11）、Windows で拡大率の最小が OS の座標で 1.0 を割ること（実際のピクセルで 1.0 が最小。ADR 0008。直すなら `choose_scale_quarters` と `open_desktop_window` のコメントも直す。どちらも T12a で `src/main.cpp` から `src/core/window.cpp` に移す。T10）。Web 版で、画面のリフレッシュレートが 60Hz より高いと、ブラウザが画面の書き換えに合わせてフレームを回すので、`update()` が 0 回のフレームが混ざり、カクつきうる（T16c の時間の丸めでは直らない。直すなら描くときの補間。T16c で回した） |
 | T28 | README と配布物の仕上げ | — |
 
@@ -3227,6 +3228,130 @@ T15c は、行数の見込み（約720行。書く前の見積もり）が AGENT
 | 13 | 文書の直し：design.md §5 のキーの表の `enemies.boss_core.*`（T22b の分の 13 行） | AI：直した箇所を貼る。人：読んで、採用するかを決める |
 
 **見込みの行数**：新しく書くのは約 200 行（書く前の見積もり。台本は別）。`boss_behavior.cpp` は約 260 行、`enemies_params.cpp` は約 360 行、`params.h` は約 175 行、`game.cpp` は約 430 行になる見込みで、分けなくてよい
+
+### T25 音（BGM 1曲、SE 3種類、消音）
+
+**目的**：BGM 1曲と SE 3種類を鳴らし、M キーで消音と解除を切り替えられるようにする（requirements.md §1・§3 の「音が鳴る（BGM 1曲、SE 3種類）」）。
+
+（2026-12-15。AI が案を出し、人が決めた）
+
+1. 素材
+   - **決定**：BGM と SE は、CC0 の素材集（Kenney、OpenGameArt の CC0 など）から選ぶ（クレジットの義務がなく、ライセンスの扱いがいちばん簡単なため）
+   - **決定**：SE は「敵を倒した」（雑魚とボス）、「自機がやられた」、「`P` を取った」の3つ。自機のショットは、いつも自動で撃つので鳴りっぱなしになるため、鳴らさない
+   - **決定**：BGM は OGG（ストリームで鳴らす。大きさは 2MB 以下を目安にする。Web 版では `.data` に入り、ページを開く時間に効くため）、SE は WAV
+   - **決定**：`assets/sounds/` に置き、ライセンスの本文も同じ場所に置く。`assets/README.md` に、ファイルごとに1行足す（フォントと同じやり方。デスクトップ版にも Web 版にもライセンスが入る）
+2. 鳴らし方
+   - **決定**：BGM はゲーム中だけ鳴らし、ループする。タイトルから START でゲームに入ったときに頭から鳴らす。ポーズとゲームオーバーの間は一時停止し、ゲームに戻ると続きから鳴らす。リザルトとタイトルでは止める。Web 版の自動再生の制限への対処は決定6
+   - **決定**：1回の `update()` で同じ SE が何回起きても（雑魚を何体も同時に倒したなど）、1回だけ鳴らす。前の音がまだ鳴っていたら、頭から鳴らし直す（raylib の `PlaySound` のまま）
+3. 消音
+   - **決定**：M はどの画面でも受け付け、押すたびに消音と解除を切り替える。消音の間は BGM も SE も聞こえない。BGM は消音の間も裏で進み、解除するとその時点から聞こえる。消音の状態は起動している間は保ち（タイトルに戻っても変えない）、起動し直すと音ありに戻る
+   - **決定**：切り替えたときは、画面の右下に「SOUND OFF」か「SOUND ON」を白で `audio.message_time` 秒出す（どの画面でも）。タイトルの「M: MUTE」は、y = 400 の横の中央に灰色で書く
+4. `params.json`
+   - **決定**：`audio.bgm_volume`、`audio.se_volume`（音量）、`audio.message_time`（「SOUND OFF」「SOUND ON」を出す秒）の3つを置く。SE ごとの音量の差は、素材を選ぶときにそろえる。ホットリロードで変えると、すぐ効く
+5. コードの形
+   - **決定**：`update()` の中では音の関数を呼ばない。`Game` が、その回に起きた SE を記録し、`SceneManager` を通して、`main.cpp` がフレームの最後（すべての `update()` のあと）に鳴らす（`update()` の結果が入力だけで決まる決まりに合い、ヘッドレス版ではログに出せるため）。BGM を鳴らすか、一時停止するか、止めるかは、今の画面から決める
+   - **決定**：`Audio::update`（`take_sound_effects`、`bgm_state`、`muted` を渡す）は、`frame()` のすべての `update()` のあとと、ヘッドレス版の `scene_frame()` の `scenes.update` のあとの両方で呼ぶ（ヘッドレス版は `frame()` を通らないので、こちらにもないと `AUDIO:` のログが出ない。レビューの指摘を受けて、人が決めた）
+   - **決定**：音のコードは `src/core/audio.h`、`.cpp` に置く（`InitAudioDevice`、素材の読み込み、SE を鳴らす、BGM の再生・一時停止・停止・ストリームの更新、消音）。M は今の `InputState` に `mute` を足して `read_input` で読む。消音の状態と「SOUND OFF」「SOUND ON」を出す残りの時間は `SceneManager` が持つ
+   - **決定**：`main.cpp` は今ちょうど 500 行なので、`#if defined(__APPLE__)` の中にある、OS のライブラリの確保を判定する処理（約 130 行。`is_os_allocation` など）を `src/debug/os_allocation_macos.cpp` に移す。CMake で、macOS のデバッグ機能のあるビルド（ヘッドレス版を除く）にだけ加えるので、新しいファイルに `#if` は要らない。移す作業は T25 の最初に行い、今ある台本の PNG が変わらないことを確かめる
+6. ヘッドレス版と Web 版
+   - **決定**：ヘッドレス版では `InitAudioDevice` を呼ばず、素材も読まない（CI のマシンには音の装置がない）。鳴らすかどうかの違いは、`main.cpp` の先頭の `#if` の中で値に変えて渡す。SE、BGM の再生・一時停止・停止、消音の切り替えは、どの版でもログに出す（ヘッドレス版では、鳴らす代わりにログだけを出す）
+   - **決定**：Web 版では、`web/shell.html` に、キーを押したときに `window.miniaudio.unlock()` を呼ぶ処理を足す。raylib に入っている miniaudio は、止まった AudioContext を `touchend` と `click` でしか動かし直さず（`miniaudio.h` の `unlock_event_types`）、`shell.html` は開いたときに canvas へフォーカスを移すので、クリックせずにキーだけで START すると音が出ないため。キーを押すことは、Chrome でも Safari でもユーザーの操作として扱われる。呼ぶ前に `window.miniaudio && window.miniaudio.unlock` があるかを確かめ、なければ何もしない（`window.miniaudio` は `InitAudioDevice` の中で作られるので、`.data` を読んでいる間や、音の装置の準備に失敗したときはない）。キーを押すたびに呼び、1回で外さない（`unlock()` は成否にかかわらずクリックで動かし直す仕組みを外すので、最初のキーが Esc のようにユーザーの操作として扱われないキーで失敗しても、次のキーでまた動かし直せるように。BGM は START のあとに鳴り始めるので間に合う）。失敗したときは miniaudio がコンソールに出すだけで、例外にはならない（レビューの指摘を受けて、人が決めた）。C++ と `#if` は増えない。人が公開した Web 版で、START のあとに BGM が鳴ること、M で消音できること、M でページに変なことが起きないことを確かめる（レビューの指摘を受けて、人が決めた）
+   - **決定**：`UpdateMusicStream` は、初めて呼ばれたときに作業用の領域を `RL_CALLOC` で確保する（raylib 6.0 の `raudio.c`）。ゲーム中に確保しないように（ADR 0007）、`Audio::init` で BGM を読んだすぐあとに、音量 0 で `PlayMusicStream`、`UpdateMusicStream`、`StopMusicStream` を1回ずつ呼び、先に確保しておく（領域は `CloseAudioDevice` まで残る）。確保を数える仕組みは `operator new` しか数えないので、raylib の中の確保は、AI が raylib の音の関数を読んで確かめる（レビューの指摘を受けて、人が決めた）
+   - 音が読めなければ、警告をログに出し、その音を鳴らさずに続ける（AGENT.md、ADR 0006）
+7. 範囲と検証
+   - **決定**：分けずに1つのタスクにする（見込みは、新しく書くのが約 300 行。`main.cpp` から移す約 130 行は別）
+   - **決定**：鳴るきっかけ（SE がどの回に起きたか、BGM の再生・一時停止・停止、消音の切り替え、「SOUND OFF」「SOUND ON」の表示）は、AI がヘッドレス版のログと PNG で判定する。実際に音が鳴ること、聞こえ方、音量の合い方は、人がデスクトップ版、Web 版、Windows 版で確かめる（ADR 0005）
+8. 関数と型の形、値、位置、素材の選び方（受け入れ基準と一緒に、人が採用した）
+   - `src/core/sound_effects.h`（新しく足す）
+
+     ```cpp
+     // ゲームの中で起きた SE（tasks.md T25 の決定1）
+     enum class SoundEffect { EnemyDestroyed, PlayerHit, ItemTaken };
+
+     // 1回の update()、または1フレームに起きた SE。同じ SE は何回起きても1つ（決定2）
+     struct SoundEffects {
+         void add(SoundEffect effect);
+         [[nodiscard]] bool has(SoundEffect effect) const;
+         void merge(const SoundEffects& other);  // 複数の update() の分をまとめる
+         void clear();
+     private:
+         std::array<bool, 3> flags_{};
+     };
+
+     // ログに出す SE の名前（"enemy_destroyed"、"player_hit"、"item_taken"）
+     [[nodiscard]] const char* sound_effect_name(SoundEffect effect);
+     ```
+
+   - `src/core/audio.h`（新しく足す）
+
+     ```cpp
+     // BGM をどうするか（決定2）
+     enum class BgmState { Stopped, Playing, Paused };
+
+     // 音の装置と素材（決定5・6）
+     class Audio {
+     public:
+         // 起動時に1回呼ぶ。device_available が false（ヘッドレス版）なら、装置を開かず素材も読まず、ログだけを出す。
+         // 読めない素材は、警告を出してその音を鳴らさない
+         void init(bool device_available);
+         void shutdown();
+         // フレームの最後に呼ぶ。effects の SE を鳴らし、BGM を bgm にそろえ、音量と消音を入れる
+         void update(const SoundEffects& effects, BgmState bgm, bool muted, const AudioParams& params);
+     };
+     ```
+
+   - `src/game/params.h`：`AudioParams`（`bgm_volume`、`se_volume`、`message_time`）を足し、`Params` に `audio` を足す
+   - `src/core/input.h`：`InputState` に `bool mute`（`KEY_M`）を足す
+   - `Game`：`[[nodiscard]] const SoundEffects& sound_effects() const` を足す（その回の `update()` に起きた SE。`update()` の始めに空にする）。記録する回は次のとおり
+     - `EnemyDestroyed`：自機の弾で雑魚かボスを倒した回（ウェーブの区切りとクリアで消える敵、スキップ、画面の外に出た雑魚は含めない）
+     - `PlayerHit`：自機がやられた回（ゲームオーバーになる一撃を含む）
+     - `ItemTaken`：`P` を取った回（段階が上限のときも含む）
+   - `SceneManager`：消音の状態と「SOUND OFF」「SOUND ON」を出す残りの回数を持ち、次の3つを足す
+     - `[[nodiscard]] SoundEffects take_sound_effects()`：このフレームの `update()` の分をまとめて返し、空にする。`game_.sound_effects()` をまとめるのは、`game_.update()` を呼んだ `update()` の中だけ（`Game` の記録は `Game::update()` の始めでしか空にならないので、ポーズやゲームオーバーの間にまとめると、最後の SE が毎フレーム鳴ってしまう。レビューの指摘を受けて、人が決めた）
+     - `[[nodiscard]] BgmState bgm_state() const`：Game なら Playing、Pause と GameOver なら Paused、ほかは Stopped
+     - `[[nodiscard]] bool muted() const`
+   - 台本：`input` の `hold` に `mute` を足す（T16d の台本の形を変える）
+   - `params.json` の値：`audio.bgm_volume` は 0.5（0 以上 1 以下）、`audio.se_volume` は 0.7（0 以上 1 以下）、`audio.message_time` は 1.0（0 より大きく 10 以下）
+   - 「SOUND OFF」「SOUND ON」の位置：右に 8px あけて右寄せ（x ＝ 480 − 文字の幅 − 8）、文字の上端は y ＝ 620。ほかのすべて（暗くした画面を含む）のあとに描く
+   - 素材の選び方：AI は音を聞けないので、人が CC0 の素材集から選んでダウンロードし、`assets/sounds/` に `bgm.ogg`、`enemy_destroyed.wav`、`player_hit.wav`、`item_taken.wav` と、付いてきたライセンスのファイルを置く。素材の名前と入手先は人が AI に伝える。AI は、形式、大きさ、ループを確かめ、`assets/README.md` を書く。素材が届く前は、読めない音として鳴らさずにコードを作れる
+
+**作業**
+
+- `src/main.cpp`、`src/debug/os_allocation_macos.cpp`（新しく足す）、`CMakeLists.txt`：macOS の確保の判定を移す（決定5。最初に行う）。`Audio` の初期化、フレームの最後の `update`（`frame()` と、ヘッドレス版の `scene_frame()` の両方。決定5）、終わるときの `shutdown`、ヘッドレス版で装置を使わない値（決定6）
+- `src/core/sound_effects.h`、`.cpp`、`src/core/audio.h`、`.cpp`（新しく足す）：決定8 の型と関数
+- `src/core/input.h`、`.cpp`：`mute`
+- `src/game/params.h`、`.cpp`、`data/params.json`：`audio` のキー
+- `src/game/game.h`、`.cpp`：SE を記録する
+- `src/game/scene_manager.h`、`.cpp`：消音、「SOUND OFF」「SOUND ON」、「M: MUTE」、SE をまとめる、BGM の状態
+- `src/debug/scene_script.cpp`：`hold` の `mute`
+- `web/shell.html`：キーを押すたびに、`window.miniaudio` があれば `unlock()` を呼ぶ（決定6）
+- `assets/sounds/`、`assets/README.md`：素材とライセンス（素材は人が選ぶ）
+- `tests/scenes/`：消音の台本（`audio_mute.json`）と、必要なら SE のきっかけの台本
+- `docs/design.md`：§5 のキーの表に `audio.*` の3行を足す
+- `docs/tasks.md`：T16d の台本の形の説明に、T25 で `hold` に `mute` を足したことを書く
+
+**受け入れ基準**（人が採用した）
+
+| # | 基準 | 確かめ方 |
+| --- | --- | --- |
+| 1 | 7つのビルド（Debug、RelWithDebInfo、Release、ヘッドレス版、Web 版3構成）が通り、自分のコードの警告は 0、ソースの検査は違反なし、500 行を超えるファイルがない（`main.cpp` を含む）。`check_quine.cmake` が「2 件すべて合った」で終わる | AI：ビルドのログ、`wc -l`、`check_quine.cmake` の出力 |
+| 2 | `main.cpp` から macOS の確保の判定を移したのは移動だけで、移した行のほかに変わったのは宣言と呼び出しだけ | AI：差分 |
+| 3 | 今の 28 の台本の PNG が、T22b の版（`975b9b2`）で撮ったものと1バイトも違わない。ただし、タイトルの画面のフレーム（`scene_menu`、`game_over`、`reset_stage` の中のもの）は、「M: MUTE」の行（y ＝ 400〜412）の外が1バイトも違わず、その行に灰色で「M: MUTE」が出る。ログの `STAGE:`・`SCENE:`・`BOSS:` の行も同じ | AI（判定）：`cmp` と、y ＝ 400〜412 を除いた比べ |
+| 4 | ヘッドレス版のログに、`AUDIO: SE enemy_destroyed`、`player_hit`、`item_taken` が、それぞれ決定8 の回に出る。1回の `update()` で雑魚を何体も倒したときも1行だけ | AI（判定）：今ある台本か新しい台本のログと PNG |
+| 5 | BGM のログが、Title → Game で再生（頭から）、Pause で一時停止、戻ると再開、GameOver で一時停止、CONTINUE で再開、Result と Title で停止になる | AI（判定）：台本のログ |
+| 6 | タイトル、ゲーム、ポーズの画面で M を押すと、消音と解除が切り替わり、ログに `AUDIO: Muted`・`Unmuted` が出て、右下に「SOUND OFF」か「SOUND ON」が 60 回出て消える。タイトルに戻っても消音のまま。押し続けても1回しか切り替わらない | AI（判定）：新しい台本（`audio_mute.json`）の PNG とログ |
+| 7 | `audio` のキーがない、型が違う、範囲の外のどれかなら、`params.json` の読み込みの失敗になる。今あるキーの失敗の文面は変わらない | AI（判定）：一時的な `params.json`（コミットしない）のログ |
+| 8 | `assets/sounds/` に4つの音があり、BGM は 2MB 以下の OGG、SE は WAV で、ライセンスの本文が同じ場所にある | AI：ファイルを調べる |
+| 9 | すべての台本が終了コード 0 で終わり、2回動かすと PNG が1バイトも違わない | AI（判定）：`cmp` と終了コード |
+| 10 | macOS の Debug で遊ぶ。BGM がゲーム中に鳴り、基準5 のとおりに止まる・続く。3つの SE が聞こえる。M で消音できる。音量のホットリロードがすぐ効く。`Alloc/frame` と `Alloc violations` が 0 のまま。音量の合い方を判断し、直す値を AI に伝え、AI がその場で値に反映する。直すところがなくなったら合格 | 人：Debug の画面と音 |
+| 11 | ビルド先の素材（`build/debug/assets/sounds/bgm.ogg`）の名前を一時的に変えると、ゲームは起動し、ログに警告が出て、BGM なしで遊べる | 人 |
+| 12 | 公開した Web 版を Chrome と Safari で開き、START のあとに BGM が鳴る、M で消音できる、M でページに変なことが起きない | 人 |
+| 13 | CI のアーティファクトの Windows 版を起動し、BGM と SE が鳴る | 人 |
+| 14 | push したあと、`headless.yml`、Web 版、Windows 版の CI が成功する | 人：CI を見る |
+| 15 | 文書の直し：`assets/README.md` の4行、design.md §5 のキーの表の `audio.*` の3行、tasks.md の T16d の台本の形の説明に `hold` の `mute` | AI：直した箇所を貼る。人：読んで、採用するかを決める |
+| 16 | ゲーム中（タイトルから START したあと）に raylib の音の関数の中で確保が起きない。`Audio::update` から呼ぶ raylib の関数（`PlaySound`、`SetSoundVolume`、`PlayMusicStream`、`PauseMusicStream`、`ResumeMusicStream`、`StopMusicStream`、`UpdateMusicStream`（ループで頭に戻るところを含む）、`SetMusicVolume`、`SetMasterVolume`）を raylib 6.0 のソースで読み、`UpdateMusicStream` の作業用の領域のほかに確保がないこと、その領域を `Audio::init` で先に確保していることを確かめる。読んだ関数と範囲を検証ログに書く | AI：raylib のソースを読む |
+
+**見込みの行数**：新しく書くのは約 300 行（書く前の見積もり。`main.cpp` から移す約 130 行と、台本は別）。`main.cpp` は約 400 行になる見込み
 
 ## 完成のあとのタスク
 
