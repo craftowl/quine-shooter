@@ -2,7 +2,7 @@
   "start": "game",
   "waves": "tests/scenes/waves/boss_core.json",
   "frames": 1100,
-  "capture": [346, 347, 439, 440, 739, 740, 1047, 1048, 1099],
+  "capture": [346, 347, 439, 440, 562, 563, 739, 740, 791, 792, 1047, 1048, 1099],
   "show_hitboxes": true,
   "shot_stage": 5,
   "invincible": true,

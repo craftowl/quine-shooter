@@ -195,6 +195,19 @@ int main() {
 | `enemies.boss_core.fan.way_count` | 整数 | 扇の弾の数（自機を狙った向きを中心に、左右対称に並べる。小数は失敗） | 1 以上 15 以下 | T22a |
 | `enemies.boss_core.fan.spread_angle` | 数 | 度（扇の隣り合う弾の間の角度） | 0 より大きく 60 以下 | T22a |
 | `enemies.boss_core.fan.bullet_speed` | 数 | px/秒（扇の弾の速さ） | 0 より大きく 4800 以下 | T22a |
+| `enemies.boss_core.phase2_hp_ratio` | 数 | 攻撃2（渦）に変わる HP の割合（今の HP が「置いたときの HP × 割合」より小さくなったら変わる。float で比べる。[tasks.md](tasks.md) の T22b の決定1） | 0 より大きく 1 より小さい | T22b |
+| `enemies.boss_core.phase3_hp_ratio` | 数 | 攻撃3（輪と狙い撃ち）に変わる HP の割合。`phase2_hp_ratio` より小さくなければ読み込みの失敗（1回で2つをまたいだら攻撃3 にする） | 0 より大きく 1 より小さい | T22b |
+| `enemies.boss_core.phase_change_pause` | 数 | 秒（段階が変わったときに、敵弾をすべて消してから撃たない時間。段階が変わってからの回数と毎回比べるので、ホットリロードで変えるとすぐ効く） | 0 より大きく 10 以下 | T22b |
+| `enemies.boss_core.spiral.shot_interval` | 数 | 秒（攻撃2 の渦を撃つ間隔。中では `update()` の回数に丸める） | 0 より大きく 10 以下 | T22b |
+| `enemies.boss_core.spiral.arm_count` | 整数 | 渦の腕の数（等しい角度で並べる。1本目は攻撃2 の最初の弾で真下を向く。小数は失敗） | 1 以上 8 以下 | T22b |
+| `enemies.boss_core.spiral.rotation_speed` | 数 | 度/秒（腕が時計回りに回る速さ。撃つたびに「この値 × `shot_interval`」だけ進める） | 0 より大きく 720 以下 | T22b |
+| `enemies.boss_core.spiral.bullet_speed` | 数 | px/秒（渦の弾の速さ） | 0 より大きく 4800 以下 | T22b |
+| `enemies.boss_core.ring.shot_interval` | 数 | 秒（攻撃3 の輪を、左右の点から交互に（左から）撃つ間隔） | 0 より大きく 10 以下 | T22b |
+| `enemies.boss_core.ring.bullet_count` | 整数 | 1つの輪の弾の数（真下から等しい角度で並べる。小数は失敗） | 1 以上 64 以下 | T22b |
+| `enemies.boss_core.ring.bullet_speed` | 数 | px/秒（輪の弾の速さ） | 0 より大きく 4800 以下 | T22b |
+| `enemies.boss_core.ring.emitter_offset_x` | 数 | px（輪を撃つ左右の点の、下端の中央からの距離。マスクの形で決まる値だが、調整できるように置く） | 0 以上 240 以下 | T22b |
+| `enemies.boss_core.ring.aimed_interval` | 数 | 秒（攻撃3 で、下端の中央から自機を狙って1発撃つ間隔。輪とは別に数える） | 0 より大きく 10 以下 | T22b |
+| `enemies.boss_core.ring.aimed_bullet_speed` | 数 | px/秒（狙い撃ちの弾の速さ） | 0 より大きく 4800 以下 | T22b |
 | `progress.wave_time_limit` | 数 | 秒（ウェーブを出してから次のウェーブを出すまでの最長。ボスのウェーブには使わない。中では `update()` の回数に丸める） | 0 より大きく 60 以下 | T20b |
 | `progress.stage_title_time` | 数 | 秒（「STAGE n」を表示する時間。中では `update()` の回数に丸める） | 0 より大きく 10 以下 | T20b |
 | `progress.all_clear_time` | 数 | 秒（「ALL CLEAR」を表示してからリザルトへ進むまで。中では `update()` の回数に丸める） | 0 より大きく 10 以下 | T20b |

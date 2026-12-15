@@ -34,7 +34,19 @@
     "boss_core": {
       "hp": 650,
       "enter_speed": 80,
-      "fan": { "shot_interval": 0.8, "way_count": 5, "spread_angle": 15, "bullet_speed": 160 }
+      "phase2_hp_ratio": 0.67,
+      "phase3_hp_ratio": 0.34,
+      "phase_change_pause": 1.0,
+      "fan": { "shot_interval": 0.7, "way_count": 5, "spread_angle": 15, "bullet_speed": 160 },
+      "spiral": { "shot_interval": 0.1, "arm_count": 3, "rotation_speed": 120, "bullet_speed": 110 },
+      "ring": {
+        "shot_interval": 0.8,
+        "bullet_count": 20,
+        "bullet_speed": 80,
+        "emitter_offset_x": 112.75,
+        "aimed_interval": 0.6,
+        "aimed_bullet_speed": 180
+      }
     }
   },
   "progress": {

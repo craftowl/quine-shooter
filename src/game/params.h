@@ -96,11 +96,35 @@ struct BossCoreFanParams {
     float bullet_speed = 0.0f;   // px/秒
 };
 
-// ボス boss_core（tasks.md T22 の決定4・10）。上から入ってきてウェーブ定義の位置に止まり、攻撃する
+// ボス boss_core の攻撃2 の渦（tasks.md T22 の決定7・10、T22b の決定2）。下端の中央から、回り続ける腕の向きに撃つ
+struct BossCoreSpiralParams {
+    float shot_interval = 0.0f;   // 秒
+    int arm_count = 0;            // 腕の数（等しい角度で並べる）
+    float rotation_speed = 0.0f;  // 度/秒（時計回り）
+    float bullet_speed = 0.0f;    // px/秒
+};
+
+// ボス boss_core の攻撃3 の輪と狙い撃ち（tasks.md T22 の決定7・10、T22b の決定3）
+struct BossCoreRingParams {
+    float shot_interval = 0.0f;       // 秒（左右の点から交互に輪を撃つ間隔）
+    int bullet_count = 0;             // 1つの輪の弾の数
+    float bullet_speed = 0.0f;        // px/秒（輪の弾）
+    float emitter_offset_x = 0.0f;    // px（左右の点の、下端の中央からの距離）
+    float aimed_interval = 0.0f;      // 秒（中央からの狙い撃ちの間隔）
+    float aimed_bullet_speed = 0.0f;  // px/秒（狙い撃ちの弾）
+};
+
+// ボス boss_core（tasks.md T22 の決定4・6・8・10）。上から入ってきてウェーブ定義の位置に止まり、HP が割合を下回るたびに
+// 次の攻撃に変わる
 struct BossCoreParams {
-    int hp = 0;                // 置いたときの HP
-    float enter_speed = 0.0f;  // px/秒（入ってくる速さ。下向き）
+    int hp = 0;                       // 置いたときの HP
+    float enter_speed = 0.0f;         // px/秒（入ってくる速さ。下向き）
+    float phase2_hp_ratio = 0.0f;     // 攻撃2 に変わる HP の割合
+    float phase3_hp_ratio = 0.0f;     // 攻撃3 に変わる HP の割合（phase2_hp_ratio より小さい）
+    float phase_change_pause = 0.0f;  // 秒（段階が変わるときに撃たない時間）
     BossCoreFanParams fan;
+    BossCoreSpiralParams spiral;
+    BossCoreRingParams ring;
 };
 
 // 敵ごとの値。敵 ID ごとに入れ子にする

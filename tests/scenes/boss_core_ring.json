@@ -1,0 +1,24 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/boss_core.json",
+  "frames": 1030,
+  "capture": [791, 792, 830, 886, 887, 898, 899, 917, 923, 929, 947, 977, 995, 1025],
+  "show_hitboxes": true,
+  "shot_stage": 5,
+  "invincible": true,
+  "skip": [],
+  "input": [
+    { "from": 300, "to": 314, "hold": ["left"] },
+    { "from": 360, "to": 374, "hold": ["left"] },
+    { "from": 400, "to": 459, "hold": ["right"] },
+    { "from": 460, "to": 519, "hold": ["left"] },
+    { "from": 520, "to": 579, "hold": ["right"] },
+    { "from": 580, "to": 639, "hold": ["left"] },
+    { "from": 640, "to": 699, "hold": ["right"] },
+    { "from": 700, "to": 759, "hold": ["left"] },
+    { "from": 760, "to": 819, "hold": ["right"] },
+    { "from": 820, "to": 879, "hold": ["left"] },
+    { "from": 880, "to": 939, "hold": ["right"] },
+    { "from": 940, "to": 999, "hold": ["left"] }
+  ]
+}

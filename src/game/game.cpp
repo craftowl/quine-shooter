@@ -344,11 +344,13 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     }
     // 自機が今の段階の並びで撃つ（tasks.md T18 の決定4）
     shot_.update(params.shot, player_.position, dt, player_bullets_);
-    // ボスが撃つ（tasks.md T22a の決定1）。ボスがいない間は状態を初めの値に戻す（T17 の決定2、T20 の決定10）
+    // ボスが撃つ（tasks.md T22a の決定1）。ボスがいない間は状態を初めの値に戻す（T17 の決定2、T20 の決定10）。
+    // 撃つ前に、HP が割合を下回ったかを調べて段階を進める（敵弾を消すのは、自機の当たり判定のあと。T22b の決定1）
     if (bosses_.count() == 0) {
         boss_state_ = BossState{};
     }
     for (const Enemy& boss : bosses_.enemies()) {
+        update_boss_phase(params.enemies, boss_state_, boss, enemy_bullets_);
         [[maybe_unused]] const int boss_bullets_dropped =
             shoot_from_boss(params.enemies, boss_state_, boss, player_.position, dt, enemy_bullets_);
 #ifdef DEBUG

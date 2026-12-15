@@ -14,18 +14,19 @@
 namespace stg {
 namespace {
 
-// デバッグ表示に出すボスの段階（tasks.md T22 の決定13）。T22a の boss_core は1段階
+// デバッグ表示に出すボスの段階（tasks.md T22 の決定13）。撃たない時間の間も、新しい段階の番号を出す（T22b の決定1）
 const char* boss_phase_label(BossPhase phase) {
     switch (phase) {
     case BossPhase::Entering:
         return "Entering";
     case BossPhase::Attack1:
-        return "1 / 1";
+        return "1 / 3";
     case BossPhase::Attack2:
+        return "2 / 3";
     case BossPhase::Attack3:
-        break;
+        return "3 / 3";
     }
-    assert(false && "Not used in T22a");
+    assert(false && "Unknown BossPhase");
     return "-";
 }
 

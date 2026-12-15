@@ -37,6 +37,14 @@ constexpr double MAX_SPREAD_ANGLE = 60.0;
 // ボス boss_core の扇の弾の数の範囲（tasks.md T22 の決定10）
 constexpr double MIN_FAN_WAY_COUNT = 1.0;
 constexpr double MAX_FAN_WAY_COUNT = 15.0;
+// ボス boss_core の渦の腕の数と回る速さ（度/秒）、輪の弾の数、輪の左右の点の距離（px。画面の幅の半分）の範囲
+// （tasks.md T22 の決定10）
+constexpr double MIN_SPIRAL_ARM_COUNT = 1.0;
+constexpr double MAX_SPIRAL_ARM_COUNT = 8.0;
+constexpr double MAX_SPIRAL_ROTATION_SPEED = 720.0;
+constexpr double MIN_RING_BULLET_COUNT = 1.0;
+constexpr double MAX_RING_BULLET_COUNT = 64.0;
+constexpr double MAX_RING_EMITTER_OFFSET_X = 240.0;
 
 // object の中の name を数として読み、範囲に入っているかを確かめて、double のまま返す
 std::optional<double> read_number_in_range(const json& object, const char* name, double min, bool min_inclusive,
@@ -159,19 +167,143 @@ bool read_zako_turret(const json& enemies, ZakoTurretParams& out, std::string& e
     return true;
 }
 
-// enemies.boss_core を読む（tasks.md T22 の決定10。T22a の分）
+// 0 より大きく 1 より小さい割合を読む（tasks.md T22 の決定10）。float にしたときに 0 や 1 になる値も失敗にする
+std::optional<float> read_ratio(const json& object, const char* name, const char* path, std::string& error) {
+    const std::optional<double> number = find_number(object, name, path, error);
+    if (!number.has_value()) {
+        return std::nullopt;
+    }
+    const float value = static_cast<float>(*number);
+    if (!(*number > 0.0 && *number < 1.0 && value > 0.0f && value < 1.0f)) {
+        fail(error, TextFormat("Out of range: %s is %g (must be > 0 and < 1)", path, *number));
+        return std::nullopt;
+    }
+    return value;
+}
+
+// enemies.boss_core.spiral を読む（攻撃2 の渦。tasks.md T22 の決定7・10）
+bool read_boss_core_spiral(const json& core, BossCoreSpiralParams& out, std::string& error) {
+    const json* spiral = find_object(core, "spiral", "enemies.boss_core.spiral", error);
+    if (spiral == nullptr) {
+        return false;
+    }
+    warn_unknown_keys(*spiral, "enemies.boss_core.spiral.",
+                      {"shot_interval", "arm_count", "rotation_speed", "bullet_speed"});
+    const std::optional<float> shot_interval =
+        read_positive(*spiral, "shot_interval", MAX_DURATION, "enemies.boss_core.spiral.shot_interval", error);
+    if (!shot_interval.has_value()) {
+        return false;
+    }
+    const std::optional<int> arm_count = read_integer(*spiral, "arm_count", MIN_SPIRAL_ARM_COUNT, MAX_SPIRAL_ARM_COUNT,
+                                                      "enemies.boss_core.spiral.arm_count", error);
+    if (!arm_count.has_value()) {
+        return false;
+    }
+    const std::optional<float> rotation_speed = read_positive(
+        *spiral, "rotation_speed", MAX_SPIRAL_ROTATION_SPEED, "enemies.boss_core.spiral.rotation_speed", error);
+    if (!rotation_speed.has_value()) {
+        return false;
+    }
+    const std::optional<float> bullet_speed =
+        read_speed(*spiral, "bullet_speed", "enemies.boss_core.spiral.bullet_speed", error);
+    if (!bullet_speed.has_value()) {
+        return false;
+    }
+    out.shot_interval = *shot_interval;
+    out.arm_count = *arm_count;
+    out.rotation_speed = *rotation_speed;
+    out.bullet_speed = *bullet_speed;
+    return true;
+}
+
+// enemies.boss_core.ring を読む（攻撃3 の輪と狙い撃ち。tasks.md T22 の決定7・10）
+bool read_boss_core_ring(const json& core, BossCoreRingParams& out, std::string& error) {
+    const json* ring = find_object(core, "ring", "enemies.boss_core.ring", error);
+    if (ring == nullptr) {
+        return false;
+    }
+    warn_unknown_keys(*ring, "enemies.boss_core.ring.",
+                      {"shot_interval", "bullet_count", "bullet_speed", "emitter_offset_x", "aimed_interval",
+                       "aimed_bullet_speed"});
+    const std::optional<float> shot_interval =
+        read_positive(*ring, "shot_interval", MAX_DURATION, "enemies.boss_core.ring.shot_interval", error);
+    if (!shot_interval.has_value()) {
+        return false;
+    }
+    const std::optional<int> bullet_count = read_integer(*ring, "bullet_count", MIN_RING_BULLET_COUNT,
+                                                         MAX_RING_BULLET_COUNT, "enemies.boss_core.ring.bullet_count",
+                                                         error);
+    if (!bullet_count.has_value()) {
+        return false;
+    }
+    const std::optional<float> bullet_speed =
+        read_speed(*ring, "bullet_speed", "enemies.boss_core.ring.bullet_speed", error);
+    if (!bullet_speed.has_value()) {
+        return false;
+    }
+    const std::optional<double> emitter_offset_x = read_number_in_range(
+        *ring, "emitter_offset_x", 0.0, true, MAX_RING_EMITTER_OFFSET_X, "enemies.boss_core.ring.emitter_offset_x",
+        error);
+    if (!emitter_offset_x.has_value()) {
+        return false;
+    }
+    const std::optional<float> aimed_interval =
+        read_positive(*ring, "aimed_interval", MAX_DURATION, "enemies.boss_core.ring.aimed_interval", error);
+    if (!aimed_interval.has_value()) {
+        return false;
+    }
+    const std::optional<float> aimed_bullet_speed =
+        read_speed(*ring, "aimed_bullet_speed", "enemies.boss_core.ring.aimed_bullet_speed", error);
+    if (!aimed_bullet_speed.has_value()) {
+        return false;
+    }
+    out.shot_interval = *shot_interval;
+    out.bullet_count = *bullet_count;
+    out.bullet_speed = *bullet_speed;
+    out.emitter_offset_x = static_cast<float>(*emitter_offset_x);
+    out.aimed_interval = *aimed_interval;
+    out.aimed_bullet_speed = *aimed_bullet_speed;
+    return true;
+}
+
+// enemies.boss_core を読む（tasks.md T22 の決定10）
 bool read_boss_core(const json& enemies, BossCoreParams& out, std::string& error) {
     const json* core = find_object(enemies, "boss_core", "enemies.boss_core", error);
     if (core == nullptr) {
         return false;
     }
-    warn_unknown_keys(*core, "enemies.boss_core.", {"hp", "enter_speed", "fan"});
+    warn_unknown_keys(*core, "enemies.boss_core.",
+                      {"hp", "enter_speed", "phase2_hp_ratio", "phase3_hp_ratio", "phase_change_pause", "fan", "spiral",
+                       "ring"});
     const std::optional<int> hp = read_integer(*core, "hp", MIN_HP, MAX_HP, "enemies.boss_core.hp", error);
     if (!hp.has_value()) {
         return false;
     }
     const std::optional<float> enter_speed = read_speed(*core, "enter_speed", "enemies.boss_core.enter_speed", error);
     if (!enter_speed.has_value()) {
+        return false;
+    }
+    // 段階の切り替え（T22 の決定6・8）
+    const std::optional<float> phase2_hp_ratio =
+        read_ratio(*core, "phase2_hp_ratio", "enemies.boss_core.phase2_hp_ratio", error);
+    if (!phase2_hp_ratio.has_value()) {
+        return false;
+    }
+    const std::optional<float> phase3_hp_ratio =
+        read_ratio(*core, "phase3_hp_ratio", "enemies.boss_core.phase3_hp_ratio", error);
+    if (!phase3_hp_ratio.has_value()) {
+        return false;
+    }
+    // 攻撃3 の割合は攻撃2 の割合より小さい（決定10）。段階の判定と同じく float で比べる（T22b の決定1）
+    if (!(*phase3_hp_ratio < *phase2_hp_ratio)) {
+        fail(error, TextFormat("Out of range: enemies.boss_core.phase3_hp_ratio is %g (must be < "
+                               "enemies.boss_core.phase2_hp_ratio %g)",
+                               static_cast<double>(*phase3_hp_ratio), static_cast<double>(*phase2_hp_ratio)));
+        return false;
+    }
+    const std::optional<float> phase_change_pause =
+        read_positive(*core, "phase_change_pause", MAX_DURATION, "enemies.boss_core.phase_change_pause", error);
+    if (!phase_change_pause.has_value()) {
         return false;
     }
     // 攻撃1 の扇（T22 の決定7）
@@ -202,11 +334,15 @@ bool read_boss_core(const json& enemies, BossCoreParams& out, std::string& error
     }
     out.hp = *hp;
     out.enter_speed = *enter_speed;
+    out.phase2_hp_ratio = *phase2_hp_ratio;
+    out.phase3_hp_ratio = *phase3_hp_ratio;
+    out.phase_change_pause = *phase_change_pause;
     out.fan.shot_interval = *shot_interval;
     out.fan.way_count = *way_count;
     out.fan.spread_angle = *spread_angle;
     out.fan.bullet_speed = *bullet_speed;
-    return true;
+    // 攻撃2 の渦と攻撃3 の輪（T22 の決定7）
+    return read_boss_core_spiral(*core, out.spiral, error) && read_boss_core_ring(*core, out.ring, error);
 }
 
 }  // namespace
