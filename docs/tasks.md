@@ -49,6 +49,7 @@
 > - 2026-12-15: T25 の着手前に決めることを人が決めた（下の「T25 音（BGM 1曲、SE 3種類、消音）」）。素材は CC0 の素材集から選び、SE は「敵を倒した」「自機がやられた」「`P` を取った」の3つにした。`update()` の中では音を鳴らさず、記録したものをフレームの最後に鳴らすことにした。`main.cpp` が 500 行なので、macOS の確保の判定を `src/debug/` に移すことにした。関数と型の形、`audio` の値、「SOUND OFF」の位置、素材を人が選ぶことと、T25 の受け入れ基準を人が採用した。レビューの指摘を受けて、SE をまとめるのは `Game::update()` を呼んだ回だけにすることと、ヘッドレス版の `scene_frame()` でも `Audio::update` を呼ぶこと、Web 版でキーを押すたびに（`window.miniaudio` があれば）音を動かし直すこと、`UpdateMusicStream` の確保を起動時に済ませることと基準16 を足した（人が決めた）
 > - 2026-12-17: T25 の基準10 で、人が遊んで `audio.bgm_volume` を 0.5 から 0.4 に直した（下の「T25 音（BGM 1曲、SE 3種類、消音）」の決定8）。BGM は CC0 の素材集から、SE は人が jsfxr で自作したものにした（決定1）
 > - 2026-12-17: T23 の着手前に決めることを人が決めた（下の「T23 スコアとゲーム中の表示」）。点は自機の弾で壊した文字と倒した敵にだけ入れ、ハイスコアは CONTINUE とリザルトへ進むときに更新する。ゲーム中の表示は上の2行にし、自機の動ける範囲の上の端を表示の下まで下げる。Web 版の canvas を縦の中央に寄せる。T23 の行にあった、Windows の拡大率の最小の件と、Web 版の高いリフレッシュレートでのカクつきの件を、「完成のあとのタスク」の T29 と T30 に移した。関数と型の形、点の値、表示とリザルトの位置、`SCORE:` のログの書き方、台本と、T23 の受け入れ基準を人が採用した。レビューの指摘を受けて、ポーズから TITLE へ戻るときもハイスコアを更新することと、ショットの段階の数を `reset` と `continue_play` でも写すこと、`score_basic` に専用のウェーブ定義を足してボスを右に寄せること、ボスの体と重ならないようにゲージを1行目の中央に移すことにした（人が決めた）。基準4 の数える範囲と、基準8 の ALL CLEAR を確かめる台本を直した。ハイスコアは max で更新すること、`score_basic` の段階を 5 にすること、基準10 の HP の求め方、基準2 で自機の位置が変わらないことを書き足した。基準4 は、計測用の版で台本の終わりの点をログに出して比べることにした
+> - 2026-12-17: T28 の着手前に決めることを人が決めた（下の「T28 README と配布物の仕上げ」）。README を紹介から並べ直し、リポジトリのライセンスを MIT にし、`THIRD_PARTY_NOTICES.md` を足し、`v*` のタグで Windows 版の Release を作り、人の目に入る名前を Quine Shooter にそろえ、完成条件の8項目を T28 の受け入れ基準に並べることにした。持ち越しの小さな直し2つを「完成のあとのタスク」の T31 に移した。形と値（ウィンドウの名前、LOADING...、LICENSE の著作権者は craftowl、THIRD_PARTY_NOTICES.md、ワークフロー、画面の画像の台本）と、T28 の受け入れ基準を人が採用した。レビューの指摘を受けて、基準2 に点の値を直したときの比べ方を、決定6 と基準4 にコンパイラのランタイム（Emscripten、MSVC）を足した（人が決めた）
 
 ## 進め方
 
@@ -537,7 +538,7 @@ T11 の前に、GitHub の公開リポジトリを作る（GitHub Pages は無�
 | T22b | ボスの段階の切り替えと攻撃2・3（渦、輪と狙い撃ち） | 決定した（下の「T22 の着手前に決めたこと」と「T22b ボスの段階の切り替えと攻撃2・3」。受け入れ基準も人が採用した） |
 | T25 | 音（BGM 1曲、SE 3種類、消音） | 決定した（下の「T25 音（BGM 1曲、SE 3種類、消音）」。受け入れ基準も人が採用した） |
 | T23 | スコアとゲーム中の表示（ボスの HP のゲージを含む。リザルトの点数と、CONTINUE でハイスコアを更新してスコアを 0 に戻すこと。T19 で回した。アイテムを段階の上限で取ったときの点 `item.max_stage_score`。T18 の決定9 で回した） | 決定した（下の「T23 スコアとゲーム中の表示」。受け入れ基準も人が採用した）。この行にあった、Windows の拡大率の最小の件（T10）と、Web 版の高いリフレッシュレートでのカクつきの件（T16c）は、「完成のあとのタスク」の T29 と T30 に移した |
-| T28 | README と配布物の仕上げ | — |
+| T28 | README と配布物の仕上げ | 決定した（下の「T28 README と配布物の仕上げ」。受け入れ基準も人が採用した） |
 
 - CI（T11、T10）を雛形のすぐ後に置いたのは、完成条件のうち「Windows 版が頼る DLL」「公開した URL で遊べる」「README の手順でビルドが通る」を早いうちから毎回確かめられるようにするため。ガイドも、配布の準備を最後に削らないよう勧めている
 - T11 を T10 より先にしたのは、配布の主力の Web 版（[ADR 0004](decisions/0004-platforms.md)）を先に公開し、就活で渡せる URL を早く作るため
@@ -3507,6 +3508,76 @@ T15c は、行数の見込み（約720行。書く前の見積もり）が AGENT
 
 **見込みの行数**：約 280 行（書く前の見積もり。台本は別）。`hud.h` と `hud.cpp` で約 130 行、`game.cpp` に約 35 行（442 行から約 477 行に）、`scene_manager.cpp` に約 40 行（360 行から約 400 行に）、`params.h`・`params.cpp`・`enemies_params.cpp` に約 45 行（`enemies_params.cpp` は 432 行から約 455 行に）、`enemy_pool.h`・`stage_progress.cpp`・`shell.html` に約 30 行。`game.cpp` は上限までの残りが少ないので、超えそうになったら実装の途中で止めて、分け方を相談する
 
+### T28 README と配布物の仕上げ
+
+**目的**：README を、遊ぶ人と読む人（採用担当など）に向けて書き直し、ライセンスと配布物（Windows 版の Release、Web 版のページ）を整える。完成条件（requirements.md §3）の8項目をそろえて確かめ、完成を宣言できるようにする。
+
+（2026-12-17。AI が案を出し、人が決めた）
+
+1. README
+   - **決定**：紹介から並べ直す。上から、遊べる URL と紹介（敵の体が自分のソースコードでできていること、ボスは本物の Quine であること）、画面の画像、操作と遊び方（残機、ショットの段階、点）、既知の制限、ビルドの手順、開発の進め方、素材とライセンスの順にする
+   - **決定**：ビルドの手順の古いところを今に合わせて直す（確かめた環境の版、ヘッドレス版の台本のキーの表に抜けている `start`、`waves`、`shot_stage`、`invincible`、`skip` と、`hold` の `confirm`、`pause`、`mute`）
+   - **決定**：日本語だけで書く（今の README と docs に合わせる）
+   - **決定**：画面の画像は、ヘッドレス版の新しい台本（当たり判定の表示なし）で撮った PNG を2枚（ゲーム画面とボス戦）、`docs/images/` に置く。GIF は開発用のツール（ADR が要る）が要るので作らない
+   - **決定**：「開発の進め方」には、仕様（requirements、design、tasks）・ADR・検証ログ、人が設計し AI が実装と検証の下書きをする分担、自動の検査（check_sources、quine_pack、ヘッドレス版の撮影）の3つを短く書き、それぞれへリンクする
+2. ライセンス
+   - **決定**：リポジトリのコードと自作の SE を MIT にする（`LICENSE`）。フォント（OFL）と BGM（CC0）は、それぞれ元のライセンスのまま
+   - **決定**：配る物に入る外部のコード（raylib、GLFW、nlohmann/json、raylib に入っている miniaudio や stb など）のライセンスの文を `THIRD_PARTY_NOTICES.md` にまとめる。Windows 版の zip に `LICENSE` と一緒に入れ、Web 版は Pages にも置き、README からリンクする
+3. 配布
+   - **決定**：Windows 版は GitHub Releases で配る（T10 で T28 に回した件）。`v*` のタグを push すると、`windows.yml` が runner に入っている `gh release` で Release を作り、zip を付ける。新しいアクションは使わない（ADR は要らない）。Release を作るジョブにだけ `contents: write` の権限を足す
+   - **決定**：人の目に入る名前（README の見出し、ウィンドウの名前、HTML の title、zip の名前）を `Quine Shooter` にそろえる。exe と CMake のターゲットは `2DShooting` のまま（CI、スクリプト、文書の書き換えが多いため）
+   - **決定**：完成を宣言するときに、人が `v1.0.0` のタグを push し、Release を作る
+   - **決定**：Web 版のページは、`.data`（約 2MB）を読み込むまで「LOADING...」を出す。操作の説明はページに出さず、README に書く
+4. 完成条件
+   - **決定**：T28 の受け入れ基準に、完成条件の8項目を並べて確かめ、検証ログに記録する。すべてそろったら requirements.md §3 のチェックを付ける（付けるかは人が決める）。Windows 版を作者の Windows PC でダブルクリックして起動すること、公開した URL を作者の Mac と Windows 11 のブラウザで遊ぶこと、README の手順と CI のコマンドが同じことを、T28 で確かめ直す
+   - **決定**：T15q（ボスの Quine の試作。受け入れ基準がある）の検証ログが `docs/verification/` にない（結果は ADR 0009 の「試作の結果」にある）。`docs/verification/T15q.md` を足し、基準ごとに ADR 0009 の該当する節を指す。「検証済み」にするかは人が決める
+5. そのほか
+   - **決定**：持ち越しの小さな直し（範囲の外の値の失敗の文面が `%g` で丸まり、`1000001` が `1e+06` と出ること〔T23 で気づいた〕、`game.h` の `player_hitbox_radius_` のコメントの直し〔T17 の持ち越し。T21b で「次に触るタスクに回す」としたが、T23 で `game.h` を触ったときに直し忘れた〕）は T28 に入れず、「完成のあとのタスク」の T31 に移す。倒さないと制限時間の 15 秒を超えるウェーブがある件（T21b の持ち越し）は、遊んで気にならなければ直さない
+   - **決定**：点の値（T23 で案のまま採用）は見直さない。T28 で通して遊んで気になったら直す
+   - **決定**：分けずに1つのタスクにする（文書が中心で、コードの変更は、ウィンドウの名前、`web/shell.html`、`.github/workflows/` の見込み）
+6. 形、値、場所（受け入れ基準と一緒に、人が採用した）
+   - ウィンドウの名前：`src/core/window.h` の `WINDOW_TITLE` を `"Quine Shooter"` にする
+   - `web/shell.html`：`<title>` を `Quine Shooter` にする。黒い背景の中央に、白い等幅の文字で「LOADING...」を出し、`Module.onRuntimeInitialized` で消す
+   - `LICENSE`：MIT の本文。著作権の行は `Copyright (c) 2026 craftowl`（人が決めた）
+   - `THIRD_PARTY_NOTICES.md`：Release 版に入る外部のコードごとに、名前、版、入手先、ライセンス、本文を書く。raylib 6.0（zlib）、GLFW（zlib。デスクトップ版だけ）、nlohmann/json（MIT）と、raylib の `src/external` のうち既定の `config.h` でコンパイルされるもの（miniaudio、stb の各ファイル、dr_wav、dr_mp3、qoa、qoi、jar_xm、jar_mod、cgltf、m3d、vox、tinyobj、par_shapes、sdefl・sinfl など。実装のときに一覧を作って確かめる）。ImGui と rlImGui は Release に入らないので書かない。フォントと BGM は `assets/README.md` を指す。コンパイラのランタイムも含める。Web 版の `.js` と `.wasm` に入る Emscripten のランタイム（Emscripten の JS ランタイム〔MIT と UIUC〕、musl libc〔MIT〕、libc++・libc++abi・compiler-rt〔Apache-2.0 に LLVM の例外〕）と、Windows 版に静的にリンクする MSVC のランタイムについて、ライセンスごとに表示が要るかを確かめて書く（レビューの指摘を受けて足した）
+   - `.github/workflows/windows.yml`：`on` に `push: tags: ['v*']` を足す。毎回のアーティファクトに `LICENSE.txt` と `THIRD_PARTY_NOTICES.txt` を足し、名前を `QuineShooter-windows` に変える。タグのときだけ動く `release` のジョブ（`contents: write`）を足し、公式の `actions/download-artifact`（SHA で固定）で配布物を受け取って、`QuineShooter/` のフォルダに入れた `QuineShooter-<タグ>-windows.zip` を作り、`gh release create` で Release を作って付ける
+   - `.github/workflows/web.yml`：`_site/` に `LICENSE.txt` と `THIRD_PARTY_NOTICES.txt` を足す（`.md` のままだと、ブラウザで開けずにダウンロードになることがあるため）
+   - 画面の画像：新しい台本 `readme_game.json`（本物のウェーブ定義、無敵、当たり判定の表示なし。ステージ1の途中を撮る）と `readme_boss.json`（ボスへのスキップと無敵。攻撃2 の渦の途中を撮る）を作り、撮った PNG を `docs/images/game.png` と `boss.png` に写す。足した台本は CI でも回る
+   - `assets/README.md` の SE のライセンスの列を「MIT（`LICENSE`）」にする。design.md のファイルの一覧に `LICENSE`、`THIRD_PARTY_NOTICES.md`、`docs/images/` を足す
+   - `docs/verification/T15q.md`：基準ごとに ADR 0009 の節を指す形で、AI が下書きする
+
+**作業**
+
+- `src/core/window.h`：ウィンドウの名前
+- `web/shell.html`：title と「LOADING...」
+- `LICENSE`、`THIRD_PARTY_NOTICES.md`（新しく足す）、`assets/README.md`
+- `.github/workflows/windows.yml`、`web.yml`：配布物にライセンスの文を足す、タグで Release を作る
+- `tests/scenes/readme_game.json`、`readme_boss.json`（新しく足す）、`docs/images/game.png`、`boss.png`（新しく足す）
+- `README.md`：決定1 のとおりに書き直す
+- `docs/design.md`：ファイルの一覧
+- `docs/verification/T15q.md`（新しく足す）：下書き
+- `docs/requirements.md`：§3 のチェック（すべてそろったあと、人が決める）
+
+**受け入れ基準**（人が採用した）
+
+| # | 基準 | 確かめ方 |
+| --- | --- | --- |
+| 1 | 7つのビルド（Debug、RelWithDebInfo、Release、ヘッドレス版、Web 版3構成）が通り、自分のコードの警告は 0、ソースの検査は違反なし、500 行を超えるファイルがない。`check_quine.cmake` が「2 件すべて合った」で終わる | AI：ビルドのログ、`wc -l`、`check_quine.cmake` の出力 |
+| 2 | 今の 33 の台本の PNG とログが、T23 の版（`cda73af`）と1バイトも違わない。足した2つの台本を含めて、すべてが終了コード 0 で終わり、2回動かしても PNG が1バイトも違わない。基準8 で点の値を直したときは、違いが上の2行（y ＝ 0〜35）と `SCORE:` の行の数字だけであることを確かめる（点はゲームの動きに関わらないため。レビューの指摘を受けて足した） | AI（判定）：`cmp` と終了コード |
+| 3 | `docs/images/game.png` と `boss.png` が 480×640 で、当たり判定の表示がなく、上の表示とゲームの様子（雑魚、ボスの渦）が写っている | AI（判定）：PNG |
+| 4 | `LICENSE` が MIT（著作権者 craftowl）で、`assets/README.md` の SE のライセンスの列が MIT になっている。`THIRD_PARTY_NOTICES.md` が、Release 版（デスクトップ版と Web 版）にリンクされる外部のコードをすべて含む（raylib の `config.h` と CMake のリンクの設定から一覧を作って比べる。Release に ImGui が入らないことも確かめる。コンパイラのランタイム〔Emscripten、MSVC〕も含め、ライセンスごとに表示が要るかを確かめて書く） | AI：一覧と比べた結果を貼る。人：読む |
+| 5 | README が決定1 の順で書かれている。Windows 版と Web 版のビルドのコマンドが CI のコマンドと同じ（完成条件7）。台本のキーの表が `scene_script.cpp` の読むキーとすべて合う。README の中の相対リンクの先がすべてある | AI：比べた結果を貼る。人：読んで、採用するかを決める |
+| 6 | main への push で、Windows 版のアーティファクト `QuineShooter-windows` に、`2DShooting.exe`、`assets/`、`data/`、`LICENSE.txt`、`THIRD_PARTY_NOTICES.txt` が入っている | 人：CI のログの一覧 |
+| 7 | 公開した Web 版を、作者の Mac（Chrome、Safari）と Windows 11 のブラウザで開く。タブの名前が Quine Shooter で、読み込みの間「LOADING...」が出て消え、通して遊べる（完成条件6）。`LICENSE.txt` と `THIRD_PARTY_NOTICES.txt` が同じサイトで開ける | 人 |
+| 8 | macOS の Debug 版で、ウィンドウの名前が Quine Shooter になる。タイトル → ゲーム → ALL CLEAR → リザルト → タイトルを通して遊び、点の値が気にならない（完成条件1〜4。気になれば、直す値を AI に伝え、AI がその場で値に反映する） | 人：Debug の画面と音 |
+| 9 | 完成条件1〜3 を台本で確かめる。`stage_progress` などのログで Title → Game → Result → Title が一周し、ゲームオーバーと ALL CLEAR があり、本番のウェーブ定義にステージが3つある | AI（判定）：ログと `data/waves/waves.json` |
+| 10 | tasks.md の表のタスク（「完成のあとのタスク」を除く）のすべてに、状態が「検証済み」の検証ログが `docs/verification/` にある（T15q と T28 を含む。T28 は最後）（完成条件8） | AI：一覧を貼る。人：T15q.md と T28.md を「検証済み」にする |
+| 11 | 人が `v1.0.0` のタグを push すると、Release に `QuineShooter-v1.0.0-windows.zip` が付く。作者の Windows PC で Release のページからダウンロードし、展開して `2DShooting.exe` をダブルクリックすると起動して遊べる（完成条件5。頼る DLL は CI で確かめている）。タグは完成を宣言するときに打つので、この基準は最後に確かめる（zip の中身は、毎回の push のアーティファクトで基準6 として先に確かめる） | 人 |
+| 12 | push とタグのあとで、`headless.yml`、Web 版、Windows 版（`release` のジョブを含む）の CI が成功する | 人：CI を見る |
+| 13 | 文書の直し：tasks.md の T31、design.md のファイルの一覧、`docs/verification/T15q.md` の下書き。すべてそろったら requirements.md §3 のチェック（付けるかは人） | AI：直した箇所を貼る。人：読んで決める |
+
+**見込みの行数**：コードは約 60 行（`window.h` 1行、`shell.html` 約 15 行、ワークフロー約 40 行。台本2つは別）。文書は、README が約 300 行、`THIRD_PARTY_NOTICES.md` が約 250 行（ライセンスの本文を含む）、`LICENSE` と `T15q.md` が約 60 行
+
 ## 完成のあとのタスク
 
 完成条件（[requirements.md](requirements.md) §3）に含めないタスク。上のタスクがすべて終わってから、時間があれば行う。行うときは、ほかのタスクと同じく受け入れ基準を決めて検証する。
@@ -3518,3 +3589,4 @@ T15c は、行数の見込み（約720行。書く前の見積もり）が AGENT
 | T13 | 自前の乱数の生成器（乱数を使う機能を足すときに、その前に作る。T22 の着手前に、ボスも乱数を使わないと決めたので、ここへ移した） | 生成器の種類。シードは `params.json` の `random.seed` に置く（T12 で決めた） |
 | T29 | Windows で拡大率の最小を OS の座標で 1.0 にする（今は実際のピクセルで 1.0 が最小なので、表示スケールが大きく画面が小さい PC では、文字がほかのアプリより小さく見えうる。[ADR 0008](decisions/0008-screen-scaling.md)。T10 で見つけ、T23 の行から移した） | 直すかどうか。直すなら OS の倍率の取り方（raylib 6.0 の `GetWindowScaleDPI()` は `FLAG_WINDOW_HIGHDPI` を付けないと常に 1.0 を返す）。`choose_scale_quarters` と `open_desktop_window`（どちらも `src/core/window.cpp`）のコメントも直す |
 | T30 | Web 版で画面のリフレッシュレートが 60Hz より高いときのカクつき（ブラウザが画面の書き換えに合わせてフレームを回すので、`update()` が 0 回のフレームが混ざる。T16c の時間の丸めでは直らない。[ADR 0003](decisions/0003-game-loop.md)。T16c から T23 の行に回し、T23 から移した） | 直すかどうか。直すなら描くときの補間。ADR 0003 の丸めの弱いところ（幅の中と外のフレームが交互に来ると2回回る）も、Web 版で一緒に測って決める |
+| T31 | 持ち越しの小さな直し（範囲の外の値の失敗の文面が `%g` で丸まり、`1000001` が `1e+06` と出て、値と上限が同じに見える〔T23 で気づいた。`json_reader` の範囲の文面。今あるキーも同じ〕。`game.h` の `player_hitbox_radius_` のコメントの直し〔T17 の持ち越し〕。T28 の決定5 で移した） | 文面の書き方（`%g` をやめるか、整数のキーは整数で出すか）。コメントの直し方は T17 の記録を確かめてから決める |
