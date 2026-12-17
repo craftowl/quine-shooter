@@ -1,6 +1,8 @@
 #pragma once
 
+#include "core/audio.h"
 #include "core/input.h"
+#include "core/sound_effects.h"
 #include "game/game.h"
 #include "game/params.h"
 #include "game/wave_data.h"
@@ -30,6 +32,13 @@ public:
     [[nodiscard]] SceneId scene() const;
     // ゲームの画面を描いているか（ゲーム、ポーズ、ゲームオーバー）。当たり判定の表示を出すかに使う
     [[nodiscard]] bool shows_game() const;
+    // このフレームの update() に起きた SE をまとめて返し、空にする（tasks.md T25 の決定5・8）。main.cpp がフレームの最後に
+    // 呼ぶ。Game の SE をまとめるのは、Game::update を呼んだ update() の中だけ
+    [[nodiscard]] SoundEffects take_sound_effects();
+    // BGM をどうするか（決定2）。Game なら Playing、Pause と GameOver なら Paused、ほかは Stopped
+    [[nodiscard]] BgmState bgm_state() const;
+    // 消音しているか（決定3）。M を押すたびに切り替わり、起動している間は保つ
+    [[nodiscard]] bool muted() const;
 #ifdef DEBUG
     // デバッグ表示と当たり判定の表示に渡すため
     [[nodiscard]] const Game& game() const;
@@ -50,6 +59,9 @@ private:
     InputState previous_input_;  // 前の update() の入力（押した瞬間を求める。決定3）
     bool can_quit_ = false;
     bool quit_requested_ = false;
+    bool muted_ = false;              // 消音しているか（tasks.md T25 の決定3）。init でも変えない
+    int message_updates_left_ = 0;    // 「SOUND OFF」「SOUND ON」を出す残りの update() の回数（決定3・8）
+    SoundEffects sound_effects_;      // このフレームの update() に起きた SE（決定5・8）
 
     // 画面を変え、選んでいる項目を 0 に戻し、ログ（SCENE: Title -> Game）を出す
     void change_scene(SceneId next);

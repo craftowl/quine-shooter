@@ -33,6 +33,15 @@ constexpr double MAX_SHOT_ANGLE = 60.0;
 constexpr double MAX_ITEM_FALL_SPEED = 600.0;
 constexpr double MAX_ITEM_PICKUP_RADIUS = 64.0;
 
+// 0 以上 1 以下の音量を読む（tasks.md T25 の決定4、決定8）
+std::optional<float> read_volume(const json& object, const char* name, const char* path, std::string& error) {
+    const std::optional<double> volume = find_number(object, name, path, error);
+    if (!volume.has_value() || !check_range(*volume, 0.0, true, 1.0, path, error)) {
+        return std::nullopt;
+    }
+    return static_cast<float>(*volume);
+}
+
 std::optional<Vector2> read_position(const json& player, const char* name, const char* path, std::string& error) {
     const json* position = find_object(player, name, path, error);
     if (position == nullptr) {
@@ -133,7 +142,7 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
         fail(error, "The top level is not an object");
         return std::nullopt;
     }
-    warn_unknown_keys(root, "", {"player", "shot", "enemies", "progress", "item"});
+    warn_unknown_keys(root, "", {"player", "shot", "enemies", "progress", "item", "audio"});
 
     const json* player = find_object(root, "player", "player", error);
     if (player == nullptr) {
@@ -252,6 +261,29 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     }
     params.item.fall_speed = *fall_speed;
     params.item.pickup_radius = *pickup_radius;
+
+    // 音（tasks.md T25 の決定4・8）
+    const json* audio = find_object(root, "audio", "audio", error);
+    if (audio == nullptr) {
+        return std::nullopt;
+    }
+    warn_unknown_keys(*audio, "audio.", {"bgm_volume", "se_volume", "message_time"});
+    const std::optional<float> bgm_volume = read_volume(*audio, "bgm_volume", "audio.bgm_volume", error);
+    if (!bgm_volume.has_value()) {
+        return std::nullopt;
+    }
+    const std::optional<float> se_volume = read_volume(*audio, "se_volume", "audio.se_volume", error);
+    if (!se_volume.has_value()) {
+        return std::nullopt;
+    }
+    const std::optional<float> message_time =
+        read_positive(*audio, "message_time", MAX_DURATION, "audio.message_time", error);
+    if (!message_time.has_value()) {
+        return std::nullopt;
+    }
+    params.audio.bgm_volume = *bgm_volume;
+    params.audio.se_volume = *se_volume;
+    params.audio.message_time = *message_time;
     return params;
 }
 

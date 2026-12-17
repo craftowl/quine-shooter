@@ -93,9 +93,11 @@ endif()
 
 add_executable(2DShooting
     src/main.cpp
+    src/core/audio.cpp
     src/core/fixed_step.cpp
     src/core/input.cpp
     src/core/load_errors.cpp
+    src/core/sound_effects.cpp
     src/core/window.cpp
     src/debug/allocation_counter.cpp
     src/debug/hitbox_view.cpp
@@ -130,6 +132,12 @@ if(STG_HEADLESS)
     target_compile_definitions(2DShooting PRIVATE STG_HEADLESS)
 else()
     target_sources(2DShooting PRIVATE src/debug/debug_overlay.cpp)
+endif()
+
+# macOS の、確保が OS のライブラリから来たかの判定（ADR 0007。tasks.md T25 の決定5 で main.cpp から移した）。
+# ヘッドレス版は使わない。中身は #ifdef DEBUG で囲んであるので、Release では空になる
+if(APPLE AND NOT STG_HEADLESS)
+    target_sources(2DShooting PRIVATE src/debug/os_allocation_macos.cpp)
 endif()
 
 # 敵（ADR 0002、ADR 0009、design.md §4、tasks.md の T15b と T15c1）。src/enemies/ のソースは、足しても CMake の設定を

@@ -57,5 +57,10 @@
   "item": {
     "fall_speed": 100,
     "pickup_radius": 16
+  },
+  "audio": {
+    "bgm_volume": 0.4,
+    "se_volume": 0.7,
+    "message_time": 1.0
   }
 }

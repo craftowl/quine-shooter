@@ -1,0 +1,19 @@
+{
+  "start": "title",
+  "waves": "data/waves/waves.json",
+  "frames": 360,
+  "capture": [9, 10, 69, 70, 99, 100, 150, 209, 210, 260, 280, 320, 339, 340, 359],
+  "show_hitboxes": false,
+  "shot_stage": 1,
+  "invincible": false,
+  "skip": [],
+  "input": [
+    { "from": 10, "to": 30, "hold": ["mute"] },
+    { "from": 100, "to": 100, "hold": ["confirm"] },
+    { "from": 150, "to": 150, "hold": ["mute"] },
+    { "from": 260, "to": 260, "hold": ["pause"] },
+    { "from": 280, "to": 280, "hold": ["mute"] },
+    { "from": 300, "to": 300, "hold": ["down"] },
+    { "from": 320, "to": 320, "hold": ["confirm"] }
+  ]
+}

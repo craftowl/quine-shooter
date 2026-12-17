@@ -19,6 +19,14 @@ constexpr Color SELECTED_COLOR = WHITE;
 constexpr Color UNSELECTED_COLOR = GRAY;
 constexpr float DIM_ALPHA = 0.6f;     // ゲームを暗くする黒の不透明度（Fade(BLACK, DIM_ALPHA) で塗る）
 constexpr const char* CURSOR = "> ";  // 選んでいる項目の左の外に描く
+// 消音の表示（tasks.md T25 の決定3・8）。「SOUND OFF」「SOUND ON」は右に 8px あけて右寄せ、上端は y = 620。
+// タイトルの「M: MUTE」は y = 400 の横の中央に灰色で書く
+constexpr float SOUND_MESSAGE_MARGIN_RIGHT = 8.0f;
+constexpr float SOUND_MESSAGE_Y = 620.0f;
+constexpr Color SOUND_MESSAGE_COLOR = WHITE;
+constexpr float MUTE_HINT_Y = 400.0f;
+constexpr Color MUTE_HINT_COLOR = GRAY;
+constexpr const char* MUTE_HINT = "M: MUTE";
 
 constexpr const char* TITLE_TEXT = "QUINE SHOOTER";
 constexpr std::array<const char*, 2> TITLE_ITEMS = {"START", "QUIT"};  // QUIT はデスクトップ版だけ
@@ -29,13 +37,15 @@ constexpr int PAUSE_RESUME = 0;
 constexpr std::array<const char*, 2> GAME_OVER_ITEMS = {"CONTINUE", "GIVE UP"};
 constexpr int GAME_OVER_CONTINUE = 0;
 
-// 押した瞬間のキー（決定3）。今は押していて、前の update() では押していなかったもの。使うのは上下、決定、ポーズだけ
+// 押した瞬間のキー（決定3）。今は押していて、前の update() では押していなかったもの。使うのは上下、決定、ポーズ、
+// 消音（tasks.md T25 の決定3）だけ
 InputState pressed_keys(const InputState& now, const InputState& before) {
     InputState pressed;
     pressed.up = now.up && !before.up;
     pressed.down = now.down && !before.down;
     pressed.confirm = now.confirm && !before.confirm;
     pressed.pause = now.pause && !before.pause;
+    pressed.mute = now.mute && !before.mute;
     return pressed;
 }
 
@@ -117,6 +127,15 @@ void SceneManager::change_scene(SceneId next) {
 void SceneManager::update(const InputState& input, const Params& params, float dt) {
     // 1回の update() で変わる画面は1つまで。変わった先の画面の処理は、次の update() から始める（決定6）
     const InputState pressed = pressed_keys(input, previous_input_);
+    // 消音は、どの画面でも切り替える。押した回から message_time 秒の間、「SOUND OFF」「SOUND ON」を出す
+    // （tasks.md T25 の決定3）
+    if (message_updates_left_ > 0) {
+        --message_updates_left_;
+    }
+    if (pressed.mute) {
+        muted_ = !muted_;
+        message_updates_left_ = seconds_to_updates(params.audio.message_time, dt);
+    }
     switch (scene_) {
     case SceneId::Title:
         update_title(pressed, params);
@@ -165,6 +184,8 @@ void SceneManager::update_game(const InputState& input, const InputState& presse
         return;
     }
     game_.update(input, params, dt);
+    // Game の SE は Game::update の始めでしか空にならないので、呼んだこの回にだけまとめる（tasks.md T25 の決定8）
+    sound_effects_.merge(game_.sound_effects());
     if (game_.is_game_over()) {
         change_scene(SceneId::GameOver);
     } else if (game_.is_cleared()) {
@@ -221,11 +242,18 @@ void SceneManager::draw(const render::TextRenderer& text) const {
         draw_result(text);
         break;
     }
+    // 消音の表示は、ほかのすべて（暗くした画面を含む）のあとに描く（tasks.md T25 の決定8）
+    if (message_updates_left_ > 0) {
+        const char* message = muted_ ? "SOUND OFF" : "SOUND ON";
+        const float x = static_cast<float>(SCREEN_WIDTH) - text.measure_text(message).x - SOUND_MESSAGE_MARGIN_RIGHT;
+        text.draw_text(message, {x, SOUND_MESSAGE_Y}, SOUND_MESSAGE_COLOR);
+    }
 }
 
 void SceneManager::draw_title(const render::TextRenderer& text) const {
     const int count = can_quit_ ? 2 : 1;
     draw_menu(text, TITLE_TEXT, TITLE_HEADING_Y, TITLE_ITEMS.data(), count, TITLE_ITEMS_Y, selected_);
+    draw_centered(text, MUTE_HINT, MUTE_HINT_Y, MUTE_HINT_COLOR);
 }
 
 void SceneManager::draw_pause(const render::TextRenderer& text) const {
@@ -260,6 +288,31 @@ SceneId SceneManager::scene() const {
 
 bool SceneManager::shows_game() const {
     return scene_ == SceneId::Game || scene_ == SceneId::Pause || scene_ == SceneId::GameOver;
+}
+
+SoundEffects SceneManager::take_sound_effects() {
+    const SoundEffects taken = sound_effects_;
+    sound_effects_.clear();
+    return taken;
+}
+
+BgmState SceneManager::bgm_state() const {
+    switch (scene_) {
+    case SceneId::Game:
+        return BgmState::Playing;
+    case SceneId::Pause:
+    case SceneId::GameOver:
+        return BgmState::Paused;
+    case SceneId::Title:
+    case SceneId::Result:
+        return BgmState::Stopped;
+    }
+    assert(false && "Unknown SceneId");
+    return BgmState::Stopped;
+}
+
+bool SceneManager::muted() const {
+    return muted_;
 }
 
 #ifdef DEBUG

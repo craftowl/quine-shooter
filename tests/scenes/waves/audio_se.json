@@ -1,0 +1,15 @@
+{
+  "stages": [
+    {
+      "waves": [
+        { "enemies": [
+          { "id": "zako_dummy", "position": { "x": 140, "y": 100 } },
+          { "id": "zako_dummy", "position": { "x": 252, "y": 100 } }
+        ] },
+        { "enemies": [
+          { "id": "boss_dummy", "position": { "x": 24, "y": 24 } }
+        ] }
+      ]
+    }
+  ]
+}

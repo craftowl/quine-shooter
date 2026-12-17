@@ -93,9 +93,12 @@ bool read_hold(const json& hold, const std::string& path, InputState& keys, std:
             keys.confirm = true;
         } else if (key == "pause") {
             keys.pause = true;
+        } else if (key == "mute") {
+            // 消音と解除（tasks.md T25 の決定8）
+            keys.mute = true;
         } else {
             fail(error, "Unknown key name: " + item + " is \"" + key +
-                            "\" (must be left, right, up, down, slow, confirm or pause)");
+                            "\" (must be left, right, up, down, slow, confirm, pause or mute)");
             return false;
         }
     }
@@ -166,6 +169,7 @@ InputState SceneScript::input_at(int frame) const {
         keys.slow = keys.slow || span.hold.slow;
         keys.confirm = keys.confirm || span.hold.confirm;
         keys.pause = keys.pause || span.hold.pause;
+        keys.mute = keys.mute || span.hold.mute;
     }
     return keys;
 }

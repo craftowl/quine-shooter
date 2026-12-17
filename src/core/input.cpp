@@ -13,6 +13,7 @@ InputState read_input() {
     input.slow = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
     input.confirm = IsKeyDown(KEY_ENTER) || IsKeyDown(KEY_SPACE) || IsKeyDown(KEY_Z);
     input.pause = IsKeyDown(KEY_ESCAPE);
+    input.mute = IsKeyDown(KEY_M);
     return input;
 }
 

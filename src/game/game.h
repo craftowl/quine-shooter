@@ -6,6 +6,7 @@
 #include "raylib.h"
 
 #include "core/input.h"
+#include "core/sound_effects.h"
 #include "enemies/enemy_text.h"
 #include "game/boss_behavior.h"
 #include "game/bullet_pool.h"
@@ -55,6 +56,8 @@ public:
     void continue_play(const Params& params, float dt);
     // ALL CLEAR の表示が終わったか（tasks.md T20 の決定5）。SceneManager がリザルトへ進めるのに使う
     [[nodiscard]] bool is_cleared() const;
+    // その回の update() に起きた SE（tasks.md T25 の決定8）。update() の始めに空にする
+    [[nodiscard]] const SoundEffects& sound_effects() const;
 
 #ifdef DEBUG
     // デバッグ表示に出すオブジェクトの数（tasks.md T14 の決定11）。params はショットの段階の数に使う（T18 の決定12）
@@ -94,6 +97,8 @@ private:
     std::optional<debug::SkipTarget> skip_request_;  // 頼まれた飛び先（T26 の決定9）。次の update() の中で飛ぶ
 #endif
     float player_hitbox_radius_ = 0.0f;  // 最後の update() で使った当たり判定の半径（当たり判定の表示に渡す）
+
+    SoundEffects sound_effects_;  // その回の update() に起きた SE（tasks.md T25 の決定8）
 
     // 敵弾（tasks.md T17 の決定2・8・9）
     BulletPool<ENEMY_BULLET_CAPACITY> enemy_bullets_;

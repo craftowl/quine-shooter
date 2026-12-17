@@ -20,6 +20,15 @@
     };
     // キー入力が canvas に届くように、起動時にフォーカスを移す
     window.addEventListener('load', () => Module.canvas.focus());
+    // キーを押すたびに、止まった音（AudioContext）を動かし直す（tasks.md T25 の決定6）。raylib の miniaudio は
+    // クリックとタッチでしか動かし直さないので、キーだけで遊ぶと音が出ないため。window.miniaudio は InitAudioDevice の
+    // 中で作られるので、ないとき（.data を読んでいる間、音の装置の準備に失敗したとき）は何もしない。1回で外さないのは、
+    // ユーザーの操作として扱われないキー（Esc など）で失敗しても、次のキーでまた動かし直せるようにするため
+    window.addEventListener('keydown', () => {
+      if (window.miniaudio && window.miniaudio.unlock) {
+        window.miniaudio.unlock();
+      }
+    }, true);
   </script>
   {{{ SCRIPT }}}
 </body>

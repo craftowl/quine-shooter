@@ -133,6 +133,10 @@ bool Game::is_cleared() const {
     return progress_.is_finished();
 }
 
+const SoundEffects& Game::sound_effects() const {
+    return sound_effects_;
+}
+
 void Game::continue_play(const Params& params, float dt) {
     assert(game_over_);
     lives_ = params.player.lives;
@@ -189,6 +193,8 @@ Game::PlayerHit Game::find_player_hit(Vector2 player_displacement, float dt) con
 
 void Game::defeat_player(PlayerHit hit, const Params& params, float dt) {
     assert(hit != PlayerHit::None);
+    // ゲームオーバーになる一撃も含む（tasks.md T25 の決定8）
+    sound_effects_.add(SoundEffect::PlayerHit);
     const char* name = hit_name(hit);
     // ゲームオーバーになるときも、ショットの段階を1つ下げる（tasks.md T18 の決定5）
     shot_.lower_stage();
@@ -249,6 +255,10 @@ bool Game::break_enemy_cell_hit_by(const Bullet& bullet, float dt) {
     nearest->alive_cells[nearest_hit.cell] = false;
     --nearest->alive_cell_count;
     --nearest->hp;
+    // 自機の弾で倒した回に鳴らす（tasks.md T25 の決定8）
+    if (is_enemy_defeated(*nearest)) {
+        sound_effects_.add(SoundEffect::EnemyDestroyed);
+    }
     // 壊したのが '$' なら、そのマスの中心にアイテムを出す。倒した一撃でも出す（tasks.md T18 の決定6）
     if (nearest->text.mask[nearest_hit.cell] == '$') {
         const std::size_t columns = static_cast<std::size_t>(nearest->text.columns);
@@ -268,6 +278,7 @@ bool Game::break_enemy_cell_hit_by(const Bullet& bullet, float dt) {
 
 void Game::update(const InputState& input, const Params& params, float dt) {
     assert(!game_over_);
+    sound_effects_.clear();
     // ホットリロードで段階の数が減ったら、今の段階を新しい上限まで下げる（tasks.md T18 の決定2）
     shot_.clamp_stage(params.shot);
     const Vector2 player_before = player_.position;
@@ -339,6 +350,10 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     // アイテムを取る（tasks.md T18 の決定5・8）。撃つより前に取るので、取ったこの回に撃つ弾から新しい段階の並びになる。
     // やられて開始位置に戻ったときは、戻った位置で取る。無敵の間も取れる。上限なら段階は変えない（点は T23）
     const int taken = items_.take_within(player_.position, params.item.pickup_radius);
+    // 段階が上限のときも鳴らす（tasks.md T25 の決定8）
+    if (taken > 0) {
+        sound_effects_.add(SoundEffect::ItemTaken);
+    }
     for (int i = 0; i < taken; ++i) {
         [[maybe_unused]] const bool raised = shot_.raise_stage(params.shot);
     }

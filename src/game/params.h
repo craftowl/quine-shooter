@@ -150,12 +150,20 @@ struct ItemParams {
     float pickup_radius = 0.0f;  // px（アイテムの中心のまわりの、取れる範囲の円の半径）
 };
 
+// 音（tasks.md T25 の決定4）
+struct AudioParams {
+    float bgm_volume = 0.0f;    // BGM の音量（0 以上 1 以下）
+    float se_volume = 0.0f;     // SE の音量（0 以上 1 以下）
+    float message_time = 0.0f;  // 秒（「SOUND OFF」「SOUND ON」を出す長さ）
+};
+
 struct Params {
     PlayerParams player;
     ShotParams shot;
     EnemiesParams enemies;
     ProgressParams progress;
     ItemParams item;
+    AudioParams audio;
 };
 
 // text（params.json の中身）の型と範囲を確かめて解釈する。失敗したら、理由（英語。キーの名前を含む）を

@@ -1,0 +1,11 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/audio_se.json",
+  "frames": 180,
+  "capture": [119, 170, 171],
+  "show_hitboxes": true,
+  "shot_stage": 5,
+  "invincible": true,
+  "skip": [],
+  "input": []
+}
