@@ -1,7 +1,9 @@
 #include "game/scene_manager.h"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
+#include <cstdio>
 
 #include "core/window.h"
 
@@ -12,7 +14,11 @@ namespace {
 constexpr float TITLE_HEADING_Y = 240.0f;
 constexpr float TITLE_ITEMS_Y = 340.0f;
 constexpr float HEADING_Y = 260.0f;   // ポーズ、ゲームオーバー、リザルトの見出し
-constexpr float ITEMS_Y = 300.0f;     // ポーズ、ゲームオーバー、リザルトの項目
+constexpr float ITEMS_Y = 300.0f;     // ポーズとゲームオーバーの項目
+// リザルトの点と PRESS ENTER（tasks.md T23 の決定2・8）。見出しは HEADING_Y のまま
+constexpr float RESULT_SCORE_Y = 300.0f;
+constexpr float RESULT_HIGH_SCORE_Y = 320.0f;
+constexpr float RESULT_PRESS_ENTER_Y = 360.0f;
 constexpr float ITEM_SPACING = 20.0f;  // メニューの項目の縦の間隔
 constexpr Color HEADING_COLOR = WHITE;
 constexpr Color SELECTED_COLOR = WHITE;
@@ -124,6 +130,17 @@ void SceneManager::change_scene(SceneId next) {
     selected_ = 0;
 }
 
+void SceneManager::record_high_score(const char* event) {
+    high_score_ = std::max(high_score_, game_.score());
+    TraceLog(LOG_INFO, "SCORE: %s, score %d, high score %d", event, game_.score(), high_score_);
+}
+
+void SceneManager::record_high_score_and_continue(const Params& params, float dt) {
+    high_score_ = std::max(high_score_, game_.score());
+    TraceLog(LOG_INFO, "SCORE: Continue, high score %d, score reset to 0", high_score_);
+    game_.continue_play(params, dt);
+}
+
 void SceneManager::update(const InputState& input, const Params& params, float dt) {
     // 1回の update() で変わる画面は1つまで。変わった先の画面の処理は、次の update() から始める（決定6）
     const InputState pressed = pressed_keys(input, previous_input_);
@@ -190,6 +207,7 @@ void SceneManager::update_game(const InputState& input, const InputState& presse
         change_scene(SceneId::GameOver);
     } else if (game_.is_cleared()) {
         // ALL CLEAR の表示が終わったら、リザルトへ進む（tasks.md T20 の決定5）
+        record_high_score("Result");
         change_scene(SceneId::Result);
     }
 }
@@ -200,8 +218,15 @@ void SceneManager::update_pause(const InputState& pressed) {
         return;
     }
     selected_ = move_selection(selected_, static_cast<int>(PAUSE_ITEMS.size()), pressed);
-    if (pressed.confirm) {
-        change_scene(selected_ == PAUSE_RESUME ? SceneId::Game : SceneId::Title);
+    if (!pressed.confirm) {
+        return;
+    }
+    if (selected_ == PAUSE_RESUME) {
+        change_scene(SceneId::Game);
+    } else {
+        // 途中でやめたプレイの点も記録に入れる（tasks.md T23 の決定2）
+        record_high_score("Title");
+        change_scene(SceneId::Title);
     }
 }
 
@@ -210,10 +235,12 @@ void SceneManager::update_game_over(const InputState& pressed, const Params& par
     if (!pressed.confirm) {
         return;
     }
+    // CONTINUE は、ハイスコアを更新してから点を 0 に戻す（requirements.md §1、tasks.md T23 の決定2）
     if (selected_ == GAME_OVER_CONTINUE) {
-        game_.continue_play(params, dt);
+        record_high_score_and_continue(params, dt);
         change_scene(SceneId::Game);
     } else {
+        record_high_score("Result");
         change_scene(SceneId::Result);
     }
 }
@@ -230,7 +257,7 @@ void SceneManager::draw(const render::TextRenderer& text) const {
         draw_title(text);
         break;
     case SceneId::Game:
-        game_.draw(text, true);
+        game_.draw(text, true, high_score_);
         break;
     case SceneId::Pause:
         draw_pause(text);
@@ -259,23 +286,29 @@ void SceneManager::draw_title(const render::TextRenderer& text) const {
 void SceneManager::draw_pause(const render::TextRenderer& text) const {
     // 止まったゲームを暗くして、その上にメニューを重ねる（決定5）。「STAGE n」と「ALL CLEAR」は、見出しの PAUSE と
     // 同じ高さなので描かない（tasks.md T20b のレビューの指摘を受けて、人が決めた）
-    game_.draw(text, false);
+    game_.draw(text, false, high_score_);
     text.fill_screen(Fade(BLACK, DIM_ALPHA));
     draw_menu(text, "PAUSE", HEADING_Y, PAUSE_ITEMS.data(), static_cast<int>(PAUSE_ITEMS.size()), ITEMS_Y, selected_);
 }
 
 void SceneManager::draw_game_over(const render::TextRenderer& text) const {
     // 「STAGE n」と「ALL CLEAR」の表示の間は敵も敵弾もないので、ゲームオーバーにはならない（tasks.md T20 の決定4・5）
-    game_.draw(text, true);
+    game_.draw(text, true, high_score_);
     text.fill_screen(Fade(BLACK, DIM_ALPHA));
     draw_menu(text, "GAME OVER", HEADING_Y, GAME_OVER_ITEMS.data(), static_cast<int>(GAME_OVER_ITEMS.size()), ITEMS_Y,
               selected_);
 }
 
 void SceneManager::draw_result(const render::TextRenderer& text) const {
-    // 選ぶものがないので、> を付けず白で描く（決定5）。点数は T23 で RESULT と PRESS ENTER の間に入れる
+    // 選ぶものがないので、> を付けず白で描く（決定5）。RESULT と PRESS ENTER の間に、点とハイスコアを 0 で埋めた8桁で
+    // 出す（tasks.md T23 の決定2・8）。リザルトに移る前にハイスコアを更新している
     draw_centered(text, "RESULT", HEADING_Y, HEADING_COLOR);
-    draw_centered(text, "PRESS ENTER", ITEMS_Y, SELECTED_COLOR);
+    std::array<char, 32> line{};
+    std::snprintf(line.data(), line.size(), "SCORE %08d", game_.score());
+    draw_centered(text, line.data(), RESULT_SCORE_Y, HEADING_COLOR);
+    std::snprintf(line.data(), line.size(), "HI SCORE %08d", high_score_);
+    draw_centered(text, line.data(), RESULT_HIGH_SCORE_Y, HEADING_COLOR);
+    draw_centered(text, "PRESS ENTER", RESULT_PRESS_ENTER_Y, SELECTED_COLOR);
 }
 
 bool SceneManager::quit_requested() const {

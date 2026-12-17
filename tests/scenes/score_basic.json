@@ -1,0 +1,14 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/score_basic.json",
+  "frames": 360,
+  "capture": [0, 170, 171, 200, 359],
+  "show_hitboxes": true,
+  "shot_stage": 5,
+  "invincible": true,
+  "skip": [],
+  "input": [
+    { "from": 180, "to": 239, "hold": ["left"] },
+    { "from": 240, "to": 359, "hold": ["up"] }
+  ]
+}

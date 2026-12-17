@@ -39,25 +39,28 @@ public:
     void init(const render::TextRenderer& text, const WaveData& waves);
     // プレイを始めるたびに呼ぶ（タイトルで START を選んだとき）。自機を開始位置に置き、残機を最初の数にし、
     // 弾と敵とアイテムをすべて消し、撃つ間隔を数え直してショットの段階を 1 に戻し、ステージの進行を STAGE 1 の表示に戻す
-    // （T19 の決定6、T20 の決定4、T18 の決定5）。
+    // （T19 の決定6、T20 の決定4、T18 の決定5）。点を 0 に戻す（T23 の決定2）。
     // init のあとに呼ぶ
     void reset(const Params& params);
     // ゲームオーバーの間は呼ばない（呼んだらバグ）
     void update(const InputState& input, const Params& params, float dt);
     // text.begin() と text.end() の間で呼ぶ（begin と end は main.cpp が呼ぶ。どちらも const ではないため）。
     // show_progress_text が false なら、「STAGE n」と「ALL CLEAR」を描かない（メニューの見出しと重ならないように、
-    // ポーズの画面で false にする。tasks.md T20b のレビューの指摘を受けて、人が決めた）
-    void draw(const render::TextRenderer& text, bool show_progress_text) const;
+    // ポーズの画面で false にする。tasks.md T20b のレビューの指摘を受けて、人が決めた）。high_score は SceneManager が
+    // 持つハイスコアで、上の表示の HI には max(high_score, 今の点) を出す（tasks.md T23 の決定2・8）
+    void draw(const render::TextRenderer& text, bool show_progress_text, int high_score) const;
 
     // 残機 0 で当たったか（tasks.md T19 の決定6）。reset と continue_play で false に戻る
     [[nodiscard]] bool is_game_over() const;
     // CONTINUE（requirements.md §1）。残機を最初の数に戻し、敵弾をすべて消し、開始位置から復活させて無敵にする
-    // （T17 の決定6 で、やられたときにすることと同じ）。ゲームオーバーの間だけ呼ぶ
+    // （T17 の決定6 で、やられたときにすることと同じ）。点を 0 に戻す（T23 の決定2）。ゲームオーバーの間だけ呼ぶ
     void continue_play(const Params& params, float dt);
     // ALL CLEAR の表示が終わったか（tasks.md T20 の決定5）。SceneManager がリザルトへ進めるのに使う
     [[nodiscard]] bool is_cleared() const;
     // その回の update() に起きた SE（tasks.md T25 の決定8）。update() の始めに空にする
     [[nodiscard]] const SoundEffects& sound_effects() const;
+    // 今の点（tasks.md T23 の決定1・6）。reset と continue_play で 0 に戻す
+    [[nodiscard]] int score() const;
 
 #ifdef DEBUG
     // デバッグ表示に出すオブジェクトの数（tasks.md T14 の決定11）。params はショットの段階の数に使う（T18 の決定12）
@@ -99,6 +102,12 @@ private:
     float player_hitbox_radius_ = 0.0f;  // 最後の update() で使った当たり判定の半径（当たり判定の表示に渡す）
 
     SoundEffects sound_effects_;  // その回の update() に起きた SE（tasks.md T25 の決定8）
+
+    // 点と、表示に使うショットの段階の数（tasks.md T23 の決定1・8）。段階の数は draw に params が届かないので写しておく
+    int score_ = 0;
+    int shot_stage_count_ = 1;
+    // points を足す。MAX_SCORE で止める（決定1）
+    void add_score(int points);
 
     // 敵弾（tasks.md T17 の決定2・8・9）
     BulletPool<ENEMY_BULLET_CAPACITY> enemy_bullets_;

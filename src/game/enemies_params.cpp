@@ -3,6 +3,7 @@
 #include <cmath>
 #include <initializer_list>
 #include <numbers>
+#include <string>
 #include <string_view>
 
 #include "raylib.h"
@@ -45,6 +46,8 @@ constexpr double MAX_SPIRAL_ROTATION_SPEED = 720.0;
 constexpr double MIN_RING_BULLET_COUNT = 1.0;
 constexpr double MAX_RING_BULLET_COUNT = 64.0;
 constexpr double MAX_RING_EMITTER_OFFSET_X = 240.0;
+// 敵の点の範囲（tasks.md T23 の決定6）。上限は書き間違いを止めるための値。params.cpp の同じ名前の値と同じ
+constexpr double MAX_SCORE_PARAM = 1000000.0;
 
 // object の中の name を数として読み、範囲に入っているかを確かめて、double のまま返す
 std::optional<double> read_number_in_range(const json& object, const char* name, double min, bool min_inclusive,
@@ -56,6 +59,25 @@ std::optional<double> read_number_in_range(const json& object, const char* name,
     return number;
 }
 
+// enemies.<id> の cell_score と defeat_score を読む（tasks.md T23 の決定6）。どちらも 0 以上の整数
+bool read_enemy_score(const json& enemy, const char* id, EnemyScoreParams& out, std::string& error) {
+    const std::string cell_path = std::string("enemies.") + id + ".cell_score";
+    const std::optional<int> cell_score =
+        read_integer(enemy, "cell_score", 0.0, MAX_SCORE_PARAM, cell_path.c_str(), error);
+    if (!cell_score.has_value()) {
+        return false;
+    }
+    const std::string defeat_path = std::string("enemies.") + id + ".defeat_score";
+    const std::optional<int> defeat_score =
+        read_integer(enemy, "defeat_score", 0.0, MAX_SCORE_PARAM, defeat_path.c_str(), error);
+    if (!defeat_score.has_value()) {
+        return false;
+    }
+    out.cell_score = *cell_score;
+    out.defeat_score = *defeat_score;
+    return true;
+}
+
 // enemies.zako_sway を読む（tasks.md T21b の決定3・8）
 bool read_zako_sway(const json& enemies, ZakoSwayParams& out, std::string& error) {
     const json* sway = find_object(enemies, "zako_sway", "enemies.zako_sway", error);
@@ -63,7 +85,8 @@ bool read_zako_sway(const json& enemies, ZakoSwayParams& out, std::string& error
         return false;
     }
     warn_unknown_keys(*sway, "enemies.zako_sway.",
-                      {"speed", "hp", "sway_amplitude", "sway_period", "shot_interval", "bullet_speed"});
+                      {"speed", "hp", "sway_amplitude", "sway_period", "shot_interval", "bullet_speed", "cell_score",
+                       "defeat_score"});
     // キーをまたぐ検査は double で計算するので、速さ・振れ幅・周期は double のまま読む（決定3）
     const std::optional<double> speed =
         read_number_in_range(*sway, "speed", 0.0, false, MAX_ZAKO_SPEED, "enemies.zako_sway.speed", error);
@@ -106,6 +129,9 @@ bool read_zako_sway(const json& enemies, ZakoSwayParams& out, std::string& error
                                total_speed, MAX_ZAKO_SPEED));
         return false;
     }
+    if (!read_enemy_score(*sway, "zako_sway", out.score, error)) {
+        return false;
+    }
     out.speed = *speed_float;
     out.hp = *hp;
     out.sway_amplitude = static_cast<float>(*amplitude);
@@ -122,7 +148,8 @@ bool read_zako_turret(const json& enemies, ZakoTurretParams& out, std::string& e
         return false;
     }
     warn_unknown_keys(*turret, "enemies.zako_turret.",
-                      {"speed", "hp", "stop_y", "volley_count", "shot_interval", "spread_angle", "bullet_speed"});
+                      {"speed", "hp", "stop_y", "volley_count", "shot_interval", "spread_angle", "bullet_speed",
+                       "cell_score", "defeat_score"});
     const std::optional<float> speed =
         read_positive(*turret, "speed", MAX_ZAKO_SPEED, "enemies.zako_turret.speed", error);
     if (!speed.has_value()) {
@@ -155,6 +182,9 @@ bool read_zako_turret(const json& enemies, ZakoTurretParams& out, std::string& e
     const std::optional<float> bullet_speed =
         read_speed(*turret, "bullet_speed", "enemies.zako_turret.bullet_speed", error);
     if (!bullet_speed.has_value()) {
+        return false;
+    }
+    if (!read_enemy_score(*turret, "zako_turret", out.score, error)) {
         return false;
     }
     out.speed = *speed;
@@ -274,7 +304,7 @@ bool read_boss_core(const json& enemies, BossCoreParams& out, std::string& error
     }
     warn_unknown_keys(*core, "enemies.boss_core.",
                       {"hp", "enter_speed", "phase2_hp_ratio", "phase3_hp_ratio", "phase_change_pause", "fan", "spiral",
-                       "ring"});
+                       "ring", "cell_score", "defeat_score"});
     const std::optional<int> hp = read_integer(*core, "hp", MIN_HP, MAX_HP, "enemies.boss_core.hp", error);
     if (!hp.has_value()) {
         return false;
@@ -332,6 +362,9 @@ bool read_boss_core(const json& enemies, BossCoreParams& out, std::string& error
     if (!bullet_speed.has_value()) {
         return false;
     }
+    if (!read_enemy_score(*core, "boss_core", out.score, error)) {
+        return false;
+    }
     out.hp = *hp;
     out.enter_speed = *enter_speed;
     out.phase2_hp_ratio = *phase2_hp_ratio;
@@ -354,14 +387,14 @@ bool read_enemies(const nlohmann::json& enemies, EnemiesParams& out, std::string
     if (zako_dummy == nullptr) {
         return false;
     }
-    warn_unknown_keys(*zako_dummy, "enemies.zako_dummy.", {"speed", "hp"});
+    warn_unknown_keys(*zako_dummy, "enemies.zako_dummy.", {"speed", "hp", "cell_score", "defeat_score"});
     const std::optional<float> zako_dummy_speed = read_speed(*zako_dummy, "speed", "enemies.zako_dummy.speed", error);
     if (!zako_dummy_speed.has_value()) {
         return false;
     }
     const std::optional<int> zako_dummy_hp =
         read_integer(*zako_dummy, "hp", MIN_HP, MAX_HP, "enemies.zako_dummy.hp", error);
-    if (!zako_dummy_hp.has_value()) {
+    if (!zako_dummy_hp.has_value() || !read_enemy_score(*zako_dummy, "zako_dummy", out.zako_dummy.score, error)) {
         return false;
     }
     // 雑魚A（tasks.md T21a の決定1）
@@ -369,7 +402,7 @@ bool read_enemies(const nlohmann::json& enemies, EnemiesParams& out, std::string
     if (zako_straight == nullptr) {
         return false;
     }
-    warn_unknown_keys(*zako_straight, "enemies.zako_straight.", {"speed", "hp", "shot_interval", "bullet_speed"});
+    warn_unknown_keys(*zako_straight, "enemies.zako_straight.", {"speed", "hp", "shot_interval", "bullet_speed", "cell_score", "defeat_score"});
     const std::optional<float> zako_straight_speed =
         read_positive(*zako_straight, "speed", MAX_ZAKO_SPEED, "enemies.zako_straight.speed", error);
     if (!zako_straight_speed.has_value()) {
@@ -387,7 +420,8 @@ bool read_enemies(const nlohmann::json& enemies, EnemiesParams& out, std::string
     }
     const std::optional<float> zako_straight_bullet_speed =
         read_speed(*zako_straight, "bullet_speed", "enemies.zako_straight.bullet_speed", error);
-    if (!zako_straight_bullet_speed.has_value()) {
+    if (!zako_straight_bullet_speed.has_value() ||
+        !read_enemy_score(*zako_straight, "zako_straight", out.zako_straight.score, error)) {
         return false;
     }
     // 雑魚B・C（tasks.md T21b の決定3・4・8・9）
@@ -399,7 +433,7 @@ bool read_enemies(const nlohmann::json& enemies, EnemiesParams& out, std::string
     if (boss_dummy == nullptr) {
         return false;
     }
-    warn_unknown_keys(*boss_dummy, "enemies.boss_dummy.", {"hp", "shot_interval", "bullet_speed"});
+    warn_unknown_keys(*boss_dummy, "enemies.boss_dummy.", {"hp", "shot_interval", "bullet_speed", "cell_score", "defeat_score"});
     const std::optional<int> boss_dummy_hp =
         read_integer(*boss_dummy, "hp", MIN_HP, MAX_HP, "enemies.boss_dummy.hp", error);
     if (!boss_dummy_hp.has_value()) {
@@ -413,7 +447,8 @@ bool read_enemies(const nlohmann::json& enemies, EnemiesParams& out, std::string
     }
     const std::optional<float> boss_dummy_bullet_speed =
         read_speed(*boss_dummy, "bullet_speed", "enemies.boss_dummy.bullet_speed", error);
-    if (!boss_dummy_bullet_speed.has_value()) {
+    if (!boss_dummy_bullet_speed.has_value() ||
+        !read_enemy_score(*boss_dummy, "boss_dummy", out.boss_dummy.score, error)) {
         return false;
     }
     out.zako_dummy.speed = *zako_dummy_speed;

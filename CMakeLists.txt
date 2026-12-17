@@ -107,6 +107,7 @@ add_executable(2DShooting
     src/game/enemies_params.cpp
     src/game/game.cpp
     src/game/game_debug.cpp
+    src/game/hud.cpp
     src/game/item_pool.cpp
     src/game/json_reader.cpp
     src/game/params.cpp

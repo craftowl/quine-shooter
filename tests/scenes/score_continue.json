@@ -1,0 +1,15 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/boss_only.json",
+  "frames": 500,
+  "capture": [456, 457, 484, 485, 499],
+  "show_hitboxes": true,
+  "shot_stage": 1,
+  "invincible": false,
+  "skip": [],
+  "input": [
+    { "from": 464, "to": 466, "hold": ["down"] },
+    { "from": 474, "to": 474, "hold": ["up"] },
+    { "from": 484, "to": 485, "hold": ["confirm"] }
+  ]
+}

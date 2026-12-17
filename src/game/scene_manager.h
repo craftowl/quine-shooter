@@ -62,9 +62,15 @@ private:
     bool muted_ = false;              // 消音しているか（tasks.md T25 の決定3）。init でも変えない
     int message_updates_left_ = 0;    // 「SOUND OFF」「SOUND ON」を出す残りの update() の回数（決定3・8）
     SoundEffects sound_effects_;      // このフレームの update() に起きた SE（決定5・8）
+    int high_score_ = 0;              // ハイスコア（tasks.md T23 の決定2）。起動している間だけ保つ
 
     // 画面を変え、選んでいる項目を 0 に戻し、ログ（SCENE: Title -> Game）を出す
     void change_scene(SceneId next);
+    // 今の点でハイスコアを更新し（max。tasks.md T23 の決定2）、「SCORE: <event>, score ..., high score ...」のログを出す。
+    // Result に移るときと、ポーズから Title に移るときに呼ぶ
+    void record_high_score(const char* event);
+    // CONTINUE を選んだとき。ハイスコアを更新してログを出し、continue_play で点を 0 に戻す（requirements.md §1）
+    void record_high_score_and_continue(const Params& params, float dt);
 
     // 画面ごとの処理（決定2）。pressed は、この update() で押した瞬間のキー（決定3）
     void update_title(const InputState& pressed, const Params& params);

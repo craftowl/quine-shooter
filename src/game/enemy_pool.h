@@ -13,6 +13,7 @@
 #include "raylib.h"
 
 #include "enemies/enemy_text.h"
+#include "game/params.h"
 #include "game/wave_data.h"
 
 namespace stg {
@@ -39,6 +40,7 @@ struct Enemy {
     int alive_cell_count = 0;                         // alive_cells の true の数
     int hp = 0;                                       // 残りの HP（T16b の着手前に決めたことの3）
     int max_hp = 0;                                   // 置いたときの HP（params の値を写す）
+    EnemyScoreParams score{};  // 置いたときの点（params の値を写す。tasks.md T23 の決定8）
     bool entered = false;  // 体が一度でも画面と重なったか（tasks.md T20 の決定6。入ったあとで外に出たら消す）
     // 雑魚の種類と状態（tasks.md T21 の決定3、T21a の決定3）。ボスは kind と、boss_core の止まる位置（spawn_position）と
     // 入ってくる間の age_updates、displacement を使う（T22 の決定4、T22a の決定2）
@@ -57,7 +59,7 @@ template <std::size_t Capacity>
 class EnemyPool {
 public:
     // 置く。満杯なら置かずに false を返す。text の列数 × 行数は MAX_ENEMY_CELLS 以下。hp は 1 以上
-    [[nodiscard]] bool spawn(EnemyKind kind, const EnemyText& text, Vector2 position, int hp) {
+    [[nodiscard]] bool spawn(EnemyKind kind, const EnemyText& text, Vector2 position, int hp, EnemyScoreParams score) {
         assert(text.columns > 0 && text.rows > 0);
         assert(hp >= 1);
         const std::size_t cell_count = static_cast<std::size_t>(text.columns) * static_cast<std::size_t>(text.rows);
@@ -79,6 +81,7 @@ public:
         }
         enemy.hp = hp;
         enemy.max_hp = hp;
+        enemy.score = score;
         enemy.entered = false;
         enemy.kind = kind;
         enemy.age_updates = 0;

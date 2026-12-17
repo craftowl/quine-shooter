@@ -44,10 +44,17 @@ struct ShotParams {
     std::size_t stage_count = 0;  // 1 以上 MAX_SHOT_STAGES 以下
 };
 
+// 敵1体ぶんの点（tasks.md T23 の決定1・8）。JSON のキーは入れ子にせず、enemies.<敵ID>.cell_score と defeat_score
+struct EnemyScoreParams {
+    int cell_score = 0;    // 自機の弾で文字を1つ壊したときの点
+    int defeat_score = 0;  // 自機の弾で倒したときの点
+};
+
 // 仮の雑魚 zako_dummy（tasks.md T16 の決定4）。T21 からは、テスト用の台本のウェーブ定義からだけ使う（T21 の決定5）
 struct ZakoDummyParams {
     float speed = 0.0f;  // px/秒（下向き）
     int hp = 0;          // 置いたときの HP（tasks.md T16 の決定11）
+    EnemyScoreParams score;
 };
 
 // 雑魚A zako_straight（tasks.md T21a の決定1）。まっすぐ下へ進み、一定の間隔で真下へ1発撃つ
@@ -56,6 +63,7 @@ struct ZakoStraightParams {
     int hp = 0;                  // 置いたときの HP
     float shot_interval = 0.0f;  // 秒（画面に入ってから、または撃ってから次に撃つまで）
     float bullet_speed = 0.0f;   // px/秒（真下へ撃つ弾の速さ）
+    EnemyScoreParams score;
 };
 
 // 雑魚B zako_sway（tasks.md T21b の決定3・8）。左右に揺れながら下り、一定の間隔で自機を狙って1発撃つ。
@@ -67,6 +75,7 @@ struct ZakoSwayParams {
     float sway_period = 0.0f;     // 秒（揺れの周期）
     float shot_interval = 0.0f;   // 秒（画面に入ってから、または撃ってから次に撃つまで）
     float bullet_speed = 0.0f;    // px/秒（自機を狙って撃つ弾の速さ）
+    EnemyScoreParams score;
 };
 
 // 雑魚C zako_turret（tasks.md T21b の決定4・9）。stop_y まで下りて止まり、自機を狙った3方向の扇を volley_count 回
@@ -79,6 +88,7 @@ struct ZakoTurretParams {
     float shot_interval = 0.0f;  // 秒（扇を撃つ間隔）
     float spread_angle = 0.0f;   // 度（扇の隣り合う弾の角度）
     float bullet_speed = 0.0f;   // px/秒
+    EnemyScoreParams score;
 };
 
 // 仮のボス boss_dummy（tasks.md T16 の決定11）。T22 からは、テスト用のウェーブ定義からだけ使う（T22 の決定3）
@@ -86,6 +96,7 @@ struct BossDummyParams {
     int hp = 0;                  // 置いたときの HP
     float shot_interval = 0.0f;  // 秒（撃ってから次に撃つまで。tasks.md T17 の決定2・3）
     float bullet_speed = 0.0f;   // px/秒（自機を狙った弾の速さ）
+    EnemyScoreParams score;
 };
 
 // ボス boss_core の攻撃1 の扇（tasks.md T22 の決定7・10）。自機を狙った向きを中心に、左右対称に並べる
@@ -125,6 +136,7 @@ struct BossCoreParams {
     BossCoreFanParams fan;
     BossCoreSpiralParams spiral;
     BossCoreRingParams ring;
+    EnemyScoreParams score;
 };
 
 // 敵ごとの値。敵 ID ごとに入れ子にする
@@ -148,6 +160,7 @@ struct ProgressParams {
 struct ItemParams {
     float fall_speed = 0.0f;     // px/秒（真下へ落ちる速さ）
     float pickup_radius = 0.0f;  // px（アイテムの中心のまわりの、取れる範囲の円の半径）
+    int max_stage_score = 0;     // ショットの段階が上限のときに取ったときの点（tasks.md T23 の決定1）
 };
 
 // 音（tasks.md T25 の決定4）

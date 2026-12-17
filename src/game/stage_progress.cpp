@@ -84,10 +84,10 @@ void StageProgress::spawn_wave(const Params& params, EnemyPool<ZAKO_CAPACITY>& z
     const Wave& wave = current_wave();
     int spawned_zakos = 0;
     int dropped_zakos = 0;
-    // 満杯なら置かずに飛ばす（決定7）。HP は置くときの params の値（T16 の決定11）。テキストと HP は種類ごとに選ぶ
-    // （T21a の決定4）
-    const auto spawn_zako = [&](const WaveSpawn& spawn, const EnemyText& text, int hp) {
-        if (zakos.spawn(spawn.kind, text, spawn.position, hp)) {
+    // 満杯なら置かずに飛ばす（決定7）。HP と点は置くときの params の値（T16 の決定11、T23 の決定8）。テキストと HP と点は
+    // 種類ごとに選ぶ（T21a の決定4）
+    const auto spawn_zako = [&](const WaveSpawn& spawn, const EnemyText& text, int hp, EnemyScoreParams score) {
+        if (zakos.spawn(spawn.kind, text, spawn.position, hp, score)) {
             ++spawned_zakos;
         } else {
             ++dropped_zakos;
@@ -96,21 +96,22 @@ void StageProgress::spawn_wave(const Params& params, EnemyPool<ZAKO_CAPACITY>& z
     for (const WaveSpawn& spawn : wave.spawns) {
         switch (spawn.kind) {
         case EnemyKind::ZakoDummy:
-            spawn_zako(spawn, zako_dummy_text_, params.enemies.zako_dummy.hp);
+            spawn_zako(spawn, zako_dummy_text_, params.enemies.zako_dummy.hp, params.enemies.zako_dummy.score);
             break;
         case EnemyKind::ZakoStraight:
-            spawn_zako(spawn, zako_straight_text_, params.enemies.zako_straight.hp);
+            spawn_zako(spawn, zako_straight_text_, params.enemies.zako_straight.hp, params.enemies.zako_straight.score);
             break;
         case EnemyKind::ZakoSway:
-            spawn_zako(spawn, zako_sway_text_, params.enemies.zako_sway.hp);
+            spawn_zako(spawn, zako_sway_text_, params.enemies.zako_sway.hp, params.enemies.zako_sway.score);
             break;
         case EnemyKind::ZakoTurret:
-            spawn_zako(spawn, zako_turret_text_, params.enemies.zako_turret.hp);
+            spawn_zako(spawn, zako_turret_text_, params.enemies.zako_turret.hp, params.enemies.zako_turret.score);
             break;
         case EnemyKind::BossDummy: {
             // ボスのウェーブは最後に1つだけで、ボスは倒すまでいなくならないので、置くときは必ず空いている（決定7）
             [[maybe_unused]] const bool spawned =
-                bosses.spawn(spawn.kind, boss_dummy_text_, spawn.position, params.enemies.boss_dummy.hp);
+                bosses.spawn(spawn.kind, boss_dummy_text_, spawn.position, params.enemies.boss_dummy.hp,
+                             params.enemies.boss_dummy.score);
             assert(spawned);
             break;
         }
@@ -119,7 +120,7 @@ void StageProgress::spawn_wave(const Params& params, EnemyPool<ZAKO_CAPACITY>& z
             // （tasks.md T22 の決定4、T22a の決定2）。ボスのプールは容量1なので、置いたボスは enemies() の最後にいる
             const Vector2 start = {spawn.position.x, -static_cast<float>(boss_core_text_.rows) * ENEMY_CELL_HEIGHT};
             [[maybe_unused]] const bool spawned =
-                bosses.spawn(spawn.kind, boss_core_text_, start, params.enemies.boss_core.hp);
+                bosses.spawn(spawn.kind, boss_core_text_, start, params.enemies.boss_core.hp, params.enemies.boss_core.score);
             assert(spawned);
             bosses.enemies().back().spawn_position = spawn.position;
             break;

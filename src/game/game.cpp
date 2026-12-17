@@ -7,6 +7,7 @@
 
 #include "core/window.h"
 #include "game/collision.h"
+#include "game/hud.h"
 #include "game/zako_behavior.h"
 
 namespace stg {
@@ -36,19 +37,24 @@ constexpr int BLINK_UPDATES = 4;
 constexpr Color ENEMY_BODY_COLOR = GREEN;
 constexpr Color ENEMY_WEAK_POINT_COLOR = YELLOW;  // 弱点の $（ADR 0002 のルール4）
 
+// 点の上限（tasks.md T23 の決定1）。表示が8桁に収まる
+constexpr int MAX_SCORE = 99999999;
+
 // 文字の点や線の中心を position に合わせて描くときの、draw_text に渡す位置のずれ
 Vector2 glyph_center_offset(const render::TextRenderer& text, char character) {
     const Rectangle bounds = text.glyph_bounds(character);
     return {bounds.x + bounds.width / 2.0f, bounds.y + bounds.height / 2.0f};
 }
 
-// 自機の文字が画面に収まるように、当たり判定の中心が動ける範囲を決める（tasks.md T09）
+// 自機の文字が画面に収まるように、当たり判定の中心が動ける範囲を決める（tasks.md T09）。上の端は、文字の上端が
+// 上の表示の2行の下端（HUD_BOTTOM）より下に来るようにする（T23 の決定4）
 Rectangle compute_player_movable_area(const render::TextRenderer& text) {
     const Rectangle bounds = text.glyph_bounds(PLAYER_CHAR);
     const float half_width = bounds.width / 2.0f;
     const float half_height = bounds.height / 2.0f;
-    const Rectangle area = {half_width, half_height, static_cast<float>(SCREEN_WIDTH) - bounds.width,
-                            static_cast<float>(SCREEN_HEIGHT) - bounds.height};
+    const float top = HUD_BOTTOM + half_height;
+    const Rectangle area = {half_width, top, static_cast<float>(SCREEN_WIDTH) - bounds.width,
+                            static_cast<float>(SCREEN_HEIGHT) - half_height - top};
     TraceLog(LOG_INFO, "PLAYER: Glyph %.2f x %.2f, movable area x %.2f-%.2f, y %.2f-%.2f", static_cast<double>(bounds.width),
              static_cast<double>(bounds.height), static_cast<double>(area.x), static_cast<double>(area.x + area.width),
              static_cast<double>(area.y), static_cast<double>(area.y + area.height));
@@ -106,6 +112,8 @@ void Game::reset(const Params& params) {
     game_over_ = false;
     invincible_updates_ = 0;
     player_hitbox_radius_ = params.player.hitbox_radius;
+    score_ = 0;  // 点は 0 から始める（tasks.md T23 の決定2）
+    shot_stage_count_ = static_cast<int>(params.shot.stage_count);
 
     player_bullets_.clear();
     // 段階を 1 に戻し、最初の update() で撃つようにする（T14 の決定8、T19 の決定6、T18 の決定5）
@@ -137,10 +145,22 @@ const SoundEffects& Game::sound_effects() const {
     return sound_effects_;
 }
 
+int Game::score() const {
+    return score_;
+}
+
+void Game::add_score(int points) {
+    assert(points >= 0);
+    score_ = std::min(score_ + points, MAX_SCORE);  // score_ も points も上限があるので、足しても int を超えない
+}
+
 void Game::continue_play(const Params& params, float dt) {
     assert(game_over_);
     lives_ = params.player.lives;
     game_over_ = false;
+    // ハイスコアは、呼ぶ前に SceneManager が更新している（tasks.md T23 の決定2）
+    score_ = 0;
+    shot_stage_count_ = static_cast<int>(params.shot.stage_count);
     TraceLog(LOG_INFO, "GAME: Continue, lives reset to %d", lives_);
     respawn_player(params, dt);
 #ifdef DEBUG
@@ -255,9 +275,12 @@ bool Game::break_enemy_cell_hit_by(const Bullet& bullet, float dt) {
     nearest->alive_cells[nearest_hit.cell] = false;
     --nearest->alive_cell_count;
     --nearest->hp;
-    // 自機の弾で倒した回に鳴らす（tasks.md T25 の決定8）
+    // 点は置いたときに写した値（tasks.md T23 の決定1・8）。自機の弾で倒した回に鳴らす（T25 の決定8）
+    add_score(nearest->score.cell_score);
     if (is_enemy_defeated(*nearest)) {
         sound_effects_.add(SoundEffect::EnemyDestroyed);
+        add_score(nearest->score.defeat_score);
+        TraceLog(LOG_INFO, "SCORE: Enemy defeated (+%d), total %d", nearest->score.defeat_score, score_);
     }
     // 壊したのが '$' なら、そのマスの中心にアイテムを出す。倒した一撃でも出す（tasks.md T18 の決定6）
     if (nearest->text.mask[nearest_hit.cell] == '$') {
@@ -281,6 +304,7 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     sound_effects_.clear();
     // ホットリロードで段階の数が減ったら、今の段階を新しい上限まで下げる（tasks.md T18 の決定2）
     shot_.clamp_stage(params.shot);
+    shot_stage_count_ = static_cast<int>(params.shot.stage_count);
     const Vector2 player_before = player_.position;
     update_player(player_, input, params.player, player_movable_area_, dt);
     const Vector2 player_displacement = {player_.position.x - player_before.x, player_.position.y - player_before.y};
@@ -348,14 +372,17 @@ void Game::update(const InputState& input, const Params& params, float dt) {
     progress_.update(params, dt, zakos_, bosses_, enemy_bullets_);
 #endif
     // アイテムを取る（tasks.md T18 の決定5・8）。撃つより前に取るので、取ったこの回に撃つ弾から新しい段階の並びになる。
-    // やられて開始位置に戻ったときは、戻った位置で取る。無敵の間も取れる。上限なら段階は変えない（点は T23）
+    // やられて開始位置に戻ったときは、戻った位置で取る。無敵の間も取れる。上限なら段階は変えずに点を入れる（T23 の決定1）
     const int taken = items_.take_within(player_.position, params.item.pickup_radius);
     // 段階が上限のときも鳴らす（tasks.md T25 の決定8）
     if (taken > 0) {
         sound_effects_.add(SoundEffect::ItemTaken);
     }
     for (int i = 0; i < taken; ++i) {
-        [[maybe_unused]] const bool raised = shot_.raise_stage(params.shot);
+        if (!shot_.raise_stage(params.shot)) {
+            add_score(params.item.max_stage_score);
+            TraceLog(LOG_INFO, "SCORE: Item at max stage (+%d), total %d", params.item.max_stage_score, score_);
+        }
     }
     // 自機が今の段階の並びで撃つ（tasks.md T18 の決定4）
     shot_.update(params.shot, player_.position, dt, player_bullets_);
@@ -380,7 +407,7 @@ void Game::update(const InputState& input, const Params& params, float dt) {
 #endif
 }
 
-void Game::draw(const render::TextRenderer& text, bool show_progress_text) const {
+void Game::draw(const render::TextRenderer& text, bool show_progress_text, int high_score) const {
     // 後に描いたものが上に重なる。ボス → 雑魚 → アイテム → 自機の弾 → 敵弾 → 自機の順（tasks.md T16 の決定8、T17 の決定9、
     // T18 の決定11）
     for (const Enemy& boss : bosses_.enemies()) {
@@ -410,6 +437,19 @@ void Game::draw(const render::TextRenderer& text, bool show_progress_text) const
         draw_char_centered(text, PLAYER_CHAR, player_.position, RAYWHITE);
     }
     draw_char_centered(text, HITBOX_CHAR, player_.position, HITBOX_COLOR);
+
+    // 上の2行の表示は、自機のあと、「STAGE n」の前に描く（tasks.md T23 の決定3）。ボスは同時に1体だけ（決定8）
+    HudState hud{.score = score_,
+                 .high_score = std::max(high_score, score_),
+                 .lives = lives_,
+                 .shot_stage = shot_.stage() + 1,
+                 .shot_stage_count = shot_stage_count_};
+    if (bosses_.count() > 0) {
+        hud.boss_present = true;
+        hud.boss_hp = bosses_.enemies().front().hp;
+        hud.boss_max_hp = bosses_.enemies().front().max_hp;
+    }
+    draw_hud(text, hud);
 
     // 「STAGE n」と「ALL CLEAR」は、ゲームのいちばん上に描く（tasks.md T20 の決定4）。ポーズの画面では描かない
     if (show_progress_text) {

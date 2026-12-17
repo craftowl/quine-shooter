@@ -32,6 +32,8 @@ constexpr double MAX_SHOT_ANGLE = 60.0;
 // 最大 10px にして、取れる範囲の円を飛び越えないようにする
 constexpr double MAX_ITEM_FALL_SPEED = 600.0;
 constexpr double MAX_ITEM_PICKUP_RADIUS = 64.0;
+// 段階が上限のときにアイテムを取ったときの点の上限（tasks.md T23 の決定6）。enemies_params.cpp の同じ名前の値と同じ
+constexpr double MAX_SCORE_PARAM = 1000000.0;
 
 // 0 以上 1 以下の音量を読む（tasks.md T25 の決定4、決定8）
 std::optional<float> read_volume(const json& object, const char* name, const char* path, std::string& error) {
@@ -248,7 +250,7 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     if (item == nullptr) {
         return std::nullopt;
     }
-    warn_unknown_keys(*item, "item.", {"fall_speed", "pickup_radius"});
+    warn_unknown_keys(*item, "item.", {"fall_speed", "pickup_radius", "max_stage_score"});
     const std::optional<float> fall_speed =
         read_positive(*item, "fall_speed", MAX_ITEM_FALL_SPEED, "item.fall_speed", error);
     if (!fall_speed.has_value()) {
@@ -259,8 +261,14 @@ std::optional<Params> parse_params(const char* text, std::string& error) {
     if (!pickup_radius.has_value()) {
         return std::nullopt;
     }
+    const std::optional<int> max_stage_score =
+        read_integer(*item, "max_stage_score", 0.0, MAX_SCORE_PARAM, "item.max_stage_score", error);
+    if (!max_stage_score.has_value()) {
+        return std::nullopt;
+    }
     params.item.fall_speed = *fall_speed;
     params.item.pickup_radius = *pickup_radius;
+    params.item.max_stage_score = *max_stage_score;
 
     // 音（tasks.md T25 の決定4・8）
     const json* audio = find_object(root, "audio", "audio", error);

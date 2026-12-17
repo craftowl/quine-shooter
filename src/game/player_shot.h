@@ -24,7 +24,7 @@ public:
     // 撃つ間隔が来たら、今の段階の並びで bullets に撃つ。満杯で撃てない弾は撃たない（T14 の決定5）。
     // 今の段階は、段階の数より小さい（clamp_stage のあとで呼ぶ）
     void update(const ShotParams& params, Vector2 player_position, float dt, BulletPool<PLAYER_BULLET_CAPACITY>& bullets);
-    // アイテムを取ったとき、段階を1つ上げる。上限なら上げずに false を返す（T23 で点を入れるため。決定5・9）。
+    // アイテムを取ったとき、段階を1つ上げる。上限なら上げずに false を返す（Game が点を入れる。決定5・9、T23 の決定1）。
     // どちらもログを出す
     [[nodiscard]] bool raise_stage(const ShotParams& params);
     // やられたとき、段階を1つ下げる。最初の段階より下にはしない（決定5）。ログを出す

@@ -4,8 +4,11 @@
   <meta charset="utf-8">
   <title>2DShooting</title>
   <style>
-    body { margin: 0; background: black; overflow: hidden; }
-    canvas { display: block; margin: 0 auto; }
+    /* canvas を表示領域の縦と横の中央に置く（tasks.md T23 の決定5）。canvas の表示の大きさは main.cpp が決めるので、
+       flex で縮めない */
+    html, body { height: 100%; }
+    body { margin: 0; background: black; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    canvas { display: block; flex: none; }
     /* フォーカスを移したときの枠を出さない */
     canvas:focus { outline: none; }
   </style>

@@ -1,0 +1,24 @@
+{
+  "start": "game",
+  "waves": "tests/scenes/waves/boss_only.json",
+  "frames": 950,
+  "capture": [873, 894, 909, 915, 940, 945],
+  "show_hitboxes": true,
+  "shot_stage": 1,
+  "invincible": false,
+  "skip": [],
+  "input": [
+    { "from": 464, "to": 466, "hold": ["down"] },
+    { "from": 474, "to": 474, "hold": ["up"] },
+    { "from": 484, "to": 485, "hold": ["confirm"] },
+    { "from": 500, "to": 509, "hold": ["left"] },
+    { "from": 650, "to": 659, "hold": ["left"] },
+    { "from": 884, "to": 886, "hold": ["down"] },
+    { "from": 894, "to": 894, "hold": ["confirm"] },
+    { "from": 909, "to": 909, "hold": ["confirm"] },
+    { "from": 915, "to": 915, "hold": ["confirm"] },
+    { "from": 930, "to": 930, "hold": ["pause"] },
+    { "from": 935, "to": 935, "hold": ["down"] },
+    { "from": 945, "to": 945, "hold": ["confirm"] }
+  ]
+}

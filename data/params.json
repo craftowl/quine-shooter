@@ -26,17 +26,19 @@
     ]
   },
   "enemies": {
-    "zako_dummy": { "speed": 60, "hp": 10 },
-    "zako_straight": { "speed": 65, "hp": 10, "shot_interval": 1.5, "bullet_speed": 150 },
-    "zako_sway": { "speed": 50, "hp": 16, "sway_amplitude": 40, "sway_period": 3.0, "shot_interval": 2.0, "bullet_speed": 140 },
-    "zako_turret": { "speed": 75, "hp": 36, "stop_y": 80, "volley_count": 4, "shot_interval": 1.0, "spread_angle": 15, "bullet_speed": 130 },
-    "boss_dummy": { "hp": 200, "shot_interval": 0.5, "bullet_speed": 180 },
+    "zako_dummy": { "speed": 60, "hp": 10, "cell_score": 10, "defeat_score": 100 },
+    "zako_straight": { "speed": 65, "hp": 10, "shot_interval": 1.5, "bullet_speed": 150, "cell_score": 10, "defeat_score": 100 },
+    "zako_sway": { "speed": 50, "hp": 16, "sway_amplitude": 40, "sway_period": 3.0, "shot_interval": 2.0, "bullet_speed": 140, "cell_score": 10, "defeat_score": 150 },
+    "zako_turret": { "speed": 75, "hp": 36, "stop_y": 80, "volley_count": 4, "shot_interval": 1.0, "spread_angle": 15, "bullet_speed": 130, "cell_score": 10, "defeat_score": 300 },
+    "boss_dummy": { "hp": 200, "shot_interval": 0.5, "bullet_speed": 180, "cell_score": 10, "defeat_score": 100 },
     "boss_core": {
       "hp": 650,
       "enter_speed": 80,
       "phase2_hp_ratio": 0.67,
       "phase3_hp_ratio": 0.34,
       "phase_change_pause": 1.0,
+      "cell_score": 10,
+      "defeat_score": 10000,
       "fan": { "shot_interval": 0.7, "way_count": 5, "spread_angle": 15, "bullet_speed": 160 },
       "spiral": { "shot_interval": 0.1, "arm_count": 3, "rotation_speed": 120, "bullet_speed": 110 },
       "ring": {
@@ -56,7 +58,8 @@
   },
   "item": {
     "fall_speed": 100,
-    "pickup_radius": 16
+    "pickup_radius": 16,
+    "max_stage_score": 1000
   },
   "audio": {
     "bgm_volume": 0.4,
